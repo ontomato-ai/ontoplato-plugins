@@ -101,3 +101,7 @@ The two integer values must match. If a plugin's `OntoPlato-Adapter-Api-Version`
 
 - **CI**: Every push to `main` and every pull request builds and tests all adapters against `ontomato-ai/OntoPlato` `main`.
 - **Releases**: Pushing a tag named `<adapter>-v<version>` (for example `dm-v1.0.0`, matching `<version>` in `adapters/<adapter>/pom.xml`) builds and tests that adapter against OntoPlato `main` and publishes a GitHub Release with only the adapter JAR attached.
+
+## License
+
+This repository is licensed under the [Apache License 2.0](LICENSE). Third-party vendor JDBC drivers downloaded from Maven Central during local builds remain subject to their respective vendor licenses.

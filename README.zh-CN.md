@@ -101,3 +101,7 @@ docker inspect --format '{{ index .Config.Labels "io.ontomato.adapter-api-versio
 
 - **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `main` 分支构建并运行三款适配器的单测。
 - **Release**：推送 `<适配器名>-v<版本>` 标签（例如 `dm-v1.0.0`，须与 `adapters/<适配器名>/pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release，附件仅放适配器 JAR，不附带厂商驱动。
+
+## 开源协议
+
+本仓库采用标准 [Apache License 2.0](LICENSE) 开源协议。本地构建时从 Maven Central 下载的第三方厂商 JDBC 驱动遵循各自厂商的许可协议。
