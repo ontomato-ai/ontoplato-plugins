@@ -1,4 +1,4 @@
-name: Release Adapter
+name: Release Plugin
 
 on:
   push:
@@ -6,13 +6,14 @@ on:
       - "dm-v*"
       - "db2-v*"
       - "oracle-v*"
+      - "ldap-v*"
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build and publish adapter release
+    name: Build and publish plugin release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -22,27 +23,41 @@ jobs:
         id: tag
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^(dm|db2|oracle)-v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?)$ ]]; then
-            echo "::error::Tag '$TAG' does not match <adapter>-v<version> (e.g. dm-v1.0.0)"
+          if [[ ! "$TAG" =~ ^(dm|db2|oracle|ldap)-v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?)$ ]]; then
+            echo "::error::Tag '$TAG' does not match <plugin>-v<version> (e.g. dm-v1.0.0 or ldap-v1.0.0)"
             exit 1
           fi
-          ADAPTER="${BASH_REMATCH[1]}"
+          PLUGIN="${BASH_REMATCH[1]}"
           VERSION="${BASH_REMATCH[2]}"
-          POM_VERSION="$(python3 - "adapters/${ADAPTER}/pom.xml" <<'PY'
+          if [[ "$PLUGIN" == "ldap" ]]; then
+            KIND="identity"
+            MODULE_DIR="identity/${PLUGIN}"
+          else
+            KIND="adapter"
+            MODULE_DIR="adapters/${PLUGIN}"
+          fi
+          POM_META="$(python3 - "${MODULE_DIR}/pom.xml" "${PLUGIN}" <<'PY'
           import sys, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()
           ns = {"m": "http://maven.apache.org/POM/4.0.0"}
-          el = root.find("m:version", ns)
-          if el is None or not (el.text and el.text.strip()):
-              sys.exit(f"Missing explicit <version> in {sys.argv[1]}")
-          print(el.text.strip())
+          artifact_id = root.findtext("m:artifactId", "", ns).strip()
+          version = root.findtext("m:version", "", ns).strip()
+          plugin_id = root.findtext("m:properties/m:ontoplato.plugin.id", "", ns).strip() or sys.argv[2]
+          if not artifact_id or not version:
+              sys.exit(f"Missing explicit <artifactId> or <version> in {sys.argv[1]}")
+          print(f"{artifact_id}\t{version}\t{plugin_id}")
           PY
           )"
+          IFS=$'\t' read -r ARTIFACT_ID POM_VERSION PLUGIN_ID <<< "$POM_META"
           if [[ "$POM_VERSION" != "$VERSION" ]]; then
-            echo "::error::Tag version '$VERSION' does not match adapters/${ADAPTER}/pom.xml <version> '$POM_VERSION'"
+            echo "::error::Tag version '$VERSION' does not match ${MODULE_DIR}/pom.xml <version> '$POM_VERSION'"
             exit 1
           fi
-          echo "adapter=${ADAPTER}" >> "$GITHUB_OUTPUT"
+          echo "plugin=${PLUGIN}" >> "$GITHUB_OUTPUT"
+          echo "kind=${KIND}" >> "$GITHUB_OUTPUT"
+          echo "module_dir=${MODULE_DIR}" >> "$GITHUB_OUTPUT"
+          echo "artifact_id=${ARTIFACT_ID}" >> "$GITHUB_OUTPUT"
+          echo "plugin_id=${PLUGIN_ID}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java 21
@@ -52,19 +67,29 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test adapter against OntoPlato main
-        run: bash scripts/build-adapter.sh "${{ steps.tag.outputs.adapter }}" --product-ref main --out ./dist/adapters
+      - name: Build and test plugin against OntoPlato main
+        run: bash scripts/build-plugin.sh "${{ steps.tag.outputs.plugin }}" --product-ref main --out "./dist/${{ steps.tag.outputs.kind }}"
 
-      - name: Prepare release asset (adapter JAR only, no JDBC driver)
+      - name: Prepare release asset
         id: asset
         run: |
-          ADAPTER="${{ steps.tag.outputs.adapter }}"
+          KIND="${{ steps.tag.outputs.kind }}"
+          MODULE_DIR="${{ steps.tag.outputs.module_dir }}"
+          ARTIFACT_ID="${{ steps.tag.outputs.artifact_id }}"
           VERSION="${{ steps.tag.outputs.version }}"
-          JARS=(adapters/"${ADAPTER}"/target/ontoplato-adapter-"${ADAPTER}"-"${VERSION}"-api*.jar)
+
+          JARS=("${MODULE_DIR}"/target/"${ARTIFACT_ID}"-"${VERSION}"-api*.jar)
           PLUGIN_JAR="${JARS[0]}"
           API_VERSION="${PLUGIN_JAR##*-api}"
           API_VERSION="${API_VERSION%.jar}"
-          DRIVER_COORD="$(python3 - "adapters/${ADAPTER}/pom.xml" <<'PY'
+          ARCHIVE="./dist/${KIND}/${ARTIFACT_ID}-${VERSION}-api${API_VERSION}.tar.gz"
+
+          echo "plugin_jar=${PLUGIN_JAR}" >> "$GITHUB_OUTPUT"
+          echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
+          echo "api_version=${API_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [[ "$KIND" == "adapter" ]]; then
+            DRIVER_COORD="$(python3 - "${MODULE_DIR}/pom.xml" <<'PY'
           import sys, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()
           ns = {"m": "http://maven.apache.org/POM/4.0.0"}
@@ -78,40 +103,61 @@ jobs:
                   sys.exit(0)
           sys.exit("Failed to resolve vendor JDBC driver coordinate from pom.xml")
           PY
-          )"
-          echo "plugin_jar=${PLUGIN_JAR}" >> "$GITHUB_OUTPUT"
-          echo "api_version=${API_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "driver_coord=${DRIVER_COORD}" >> "$GITHUB_OUTPUT"
+            )"
+            echo "driver_coord=${DRIVER_COORD}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ADAPTER="${{ steps.tag.outputs.adapter }}"
+          PLUGIN="${{ steps.tag.outputs.plugin }}"
+          KIND="${{ steps.tag.outputs.kind }}"
+          PLUGIN_ID="${{ steps.tag.outputs.plugin_id }}"
           VERSION="${{ steps.tag.outputs.version }}"
           API_VERSION="${{ steps.asset.outputs.api_version }}"
-          DRIVER_COORD="${{ steps.asset.outputs.driver_coord }}"
           PLUGIN_JAR="${{ steps.asset.outputs.plugin_jar }}"
+          ARCHIVE="${{ steps.asset.outputs.archive }}"
 
-          cat <<EOF > release-notes.md
-          ## OntoPlato Data Adapter: \`${ADAPTER}\` v${VERSION}
+          if [[ "$KIND" == "adapter" ]]; then
+            DRIVER_COORD="${{ steps.asset.outputs.driver_coord }}"
+            cat <<EOF > release-notes.md
+          ## OntoPlato Data Adapter: \`${PLUGIN}\` v${VERSION}
 
           - **Adapter Plugin API Version**: \`${API_VERSION}\` (\`OntoPlato-Adapter-Api-Version: ${API_VERSION}\`)
           - **Required Vendor JDBC Driver** (not included in release assets): \`${DRIVER_COORD}\`
 
           ### Installation
 
-          1. Create \`<deploy-dir>/backend_data/adapters/${ADAPTER}/\`.
+          1. Create \`<deploy-dir>/backend_data/adapters/${PLUGIN_ID}/\`.
           2. Place \`$(basename "${PLUGIN_JAR}")\` and the vendor JDBC driver JAR (\`${DRIVER_COORD}\`) into that directory.
           3. Restart the data engine: \`docker compose restart datarag\`.
 
           To build a complete offline directory with the JDBC driver downloaded automatically from Maven Central, run:
 
           \`\`\`bash
-          bash scripts/build-adapter.sh ${ADAPTER} --product-ref main --out ./dist/adapters
+          bash scripts/build-plugin.sh ${PLUGIN} --product-ref main --out ./dist/adapters
           \`\`\`
           EOF
 
-          gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" \
-            --title "${ADAPTER} v${VERSION} (API v${API_VERSION})" \
-            --notes-file release-notes.md
+            gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" \
+              --title "${PLUGIN} v${VERSION} (API v${API_VERSION})" \
+              --notes-file release-notes.md
+          else
+            cat <<EOF > release-notes.md
+          ## OntoPlato Identity Plugin: \`${PLUGIN_ID}\` v${VERSION}
+
+          - **Identity Plugin API Version**: \`${API_VERSION}\` (\`OntoPlato-Identity-Api-Version: ${API_VERSION}\`)
+          - **Runtime Dependencies**: None (uses JDK JNDI only)
+
+          ### Installation
+
+          1. Extract \`$(basename "${ARCHIVE}")\` into \`<deploy-dir>/backend_data/identity-plugins/\` (or place \`$(basename "${PLUGIN_JAR}")\` in \`<deploy-dir>/backend_data/identity-plugins/${PLUGIN_ID}/\`).
+          2. Register \`${PLUGIN_ID}\` in \`<deploy-dir>/backend_data/identity-plugins.yaml\` with your LDAP \`settings\` and put credentials in \`.env\`.
+          3. Restart the data engine: \`docker compose restart datarag\`.
+          EOF
+
+            gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" "${ARCHIVE}" \
+              --title "${PLUGIN} v${VERSION} (API v${API_VERSION})" \
+              --notes-file release-notes.md
+          fi

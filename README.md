@@ -16,37 +16,57 @@ OntoPlato ships with built-in open-source data adapters and loads additional ada
 | `db2` | IBM DB2 | `adapters/db2` | `1.0.0` | `com.ibm.db2:jcc:11.5.9.0` |
 | `oracle` | Oracle Database | `adapters/oracle` | `1.0.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
 
-Each adapter maintains its own independent `<version>` in `adapters/<name>/pom.xml`.
+## Identity Plugins (`identity/`)
+
+OntoPlato provides local authentication built-in and loads external authentication and directory sync providers via Java SPI (`io.ontomato.dataengine.identity.spi.IdentityPlugin`):
+
+| Plugin | Default Plugin ID | Module Path | Version | Capabilities | Runtime Dependencies |
+| --- | --- | --- | --- | --- | --- |
+| `ldap` | `standard-ldap` | `identity/ldap` | `1.0.0` | `password` | None (JDK JNDI) |
+
+See [identity/ldap/README.md](identity/ldap/README.md) for settings and `identity-plugins.yaml` examples.
+
+Each plugin maintains its own independent `<version>` in its module `pom.xml`.
 
 ## Building from Source
 
 Prerequisites: Java 21+, Git, Python 3, and network access to GitHub and Maven Central.
 
-`scripts/build-adapter.sh` shallow-fetches the target [OntoPlato](https://github.com/ontomato-ai/OntoPlato) ref (`--product-ref`), installs `io.ontomato:data-engine-core` locally, runs adapter unit tests, and builds architecture-independent plugin bundles (valid for both `amd64` and `arm64`):
+`scripts/build-plugin.sh` shallow-fetches the target [OntoPlato](https://github.com/ontomato-ai/OntoPlato) ref (`--product-ref`), installs `io.ontomato:data-engine-core` locally, runs unit tests, and builds architecture-independent plugin bundles (valid for both `amd64` and `arm64`):
 
 ```bash
-# Build all three adapters against OntoPlato main
-bash scripts/build-adapter.sh all --product-ref main --out ./dist/adapters
+# Build all adapters and identity plugins against OntoPlato main
+bash scripts/build-plugin.sh all --product-ref main --out ./dist
 
-# Build a single adapter against a specific OntoPlato tag or commit
-bash scripts/build-adapter.sh dm --product-ref v5.0.0-preview.5 --out ./dist/adapters
+# Build only the standard LDAP identity plugin
+bash scripts/build-plugin.sh ldap --product-ref main --out ./dist/identity
+
+# Build only the Dameng (dm) adapter against a specific OntoPlato tag
+bash scripts/build-plugin.sh dm --product-ref v5.0.0-preview.5 --out ./dist/adapters
+
+# Build an external plugin directory (for example a private or customer plugin)
+bash scripts/build-plugin.sh /path/to/custom-plugin --product-ref main --out ./dist/identity
 
 # Run unit tests only without staging output directories or archives
-bash scripts/build-adapter.sh all --product-ref main --test-only
+bash scripts/build-plugin.sh all --product-ref main --test-only
 ```
 
-For each requested adapter, the script produces:
+For each built plugin, the script produces:
 
-- `<out>/<name>/` — ready-to-deploy plugin subdirectory containing:
-  - `ontoplato-adapter-<name>-<version>-api<N>.jar` (Java SPI registration + `OntoPlato-Adapter-Api-Version` manifest header)
-  - Vendor JDBC driver JAR downloaded from Maven Central (kept unshaded as a separate JAR so driver signatures remain intact)
-- `<out>/ontoplato-adapter-<name>-<version>-api<N>.tar.gz` — offline archive extracting directly to `<name>/`
+- `<out>/<plugin-id>/` — ready-to-deploy plugin subdirectory containing:
+  - `<artifactId>-<version>-api<N>.jar` (Java SPI registration + `OntoPlato-Adapter-Api-Version` or `OntoPlato-Identity-Api-Version` manifest header)
+  - Any runtime dependency JARs copied as separate JARs (for example vendor JDBC drivers for adapters; none for `ldap`)
+- `<out>/<artifactId>-<version>-api<N>.tar.gz` — offline archive extracting directly to `<plugin-id>/`
+
+When building `all`, adapters are staged under `<out>/adapters/` and identity plugins under `<out>/identity/`.
 
 ## Installing into a Deployment
 
-Each plugin must live in its own subdirectory under `<deploy-dir>/backend_data/adapters/` (mounted at `/deploy/adapters/` inside the `datarag` container). Loose JARs placed directly under `backend_data/adapters/` are ignored.
+Each plugin must live in its own subdirectory under `<deploy-dir>/backend_data/adapters/` (for data adapters) or `<deploy-dir>/backend_data/identity-plugins/` (for identity plugins). Loose JARs placed directly in the parent directory are ignored.
 
-### Option A: From a local offline build (includes vendor JDBC driver)
+### Data Adapters
+
+#### Option A: From a local offline build (includes vendor JDBC driver)
 
 ```bash
 mkdir -p <deploy-dir>/backend_data/adapters
@@ -54,53 +74,58 @@ tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.0-api1.tar.gz -C <deploy-dir>/
 cd <deploy-dir> && docker compose restart datarag
 ```
 
-### Option B: From a GitHub Release
+#### Option B: From a GitHub Release
 
-GitHub Release assets contain **only the adapter plugin JAR** (vendor JDBC drivers are not redistributed in Releases):
+GitHub Release assets for data adapters contain **only the adapter plugin JAR** (vendor JDBC drivers are not redistributed in Releases):
 
 1. Download `ontoplato-adapter-<name>-<version>-api<N>.jar` from [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases).
 2. Download the matching vendor JDBC driver JAR (see the table above) from Maven Central or the database vendor.
-3. Place both JARs in `<deploy-dir>/backend_data/adapters/<name>/`:
+3. Place both JARs in `<deploy-dir>/backend_data/adapters/<name>/` and restart `datarag`.
 
-```text
-<deploy-dir>/backend_data/adapters/
-└── dm/
-    ├── ontoplato-adapter-dm-1.0.0-api1.jar
-    └── DmJdbcDriver18-8.1.3.140.jar
-```
+### Identity Plugins (Standard LDAP)
 
-4. Restart the data engine:
+1. Extract the offline archive (from local build or GitHub Release) into `backend_data/identity-plugins/`:
 
 ```bash
-cd <deploy-dir> && docker compose restart datarag
+mkdir -p <deploy-dir>/backend_data/identity-plugins
+tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
 ```
+
+This creates `<deploy-dir>/backend_data/identity-plugins/standard-ldap/ontoplato-identity-ldap-1.0.0-api1.jar`.
+
+2. Register `standard-ldap` in `<deploy-dir>/backend_data/identity-plugins.yaml` (see [identity/ldap/README.md](identity/ldap/README.md)), put credentials such as `LDAP_BIND_PASSWORD` in `<deploy-dir>/.env`, and ensure `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml` is set.
+3. Recreate or restart the data engine (`docker compose up -d datarag` after `.env` changes, or `docker compose restart datarag` for YAML/JAR changes).
 
 ### Uninstalling
 
-Remove `<deploy-dir>/backend_data/adapters/<name>/` and restart `datarag`.
+Remove the plugin subdirectory under `backend_data/adapters/<name>/` or `backend_data/identity-plugins/<id>/` (and its entry in `identity-plugins.yaml` if applicable), then restart `datarag`.
 
 ## Checking API Version Compatibility
 
-Data adapter plugins are matched by **adapter plugin API version** (`DataAdapterPluginApi.VERSION`, currently `1`), not by OntoPlato patch versions. As long as the API version is unchanged, an already-built plugin continues to work across OntoPlato upgrades without rebuilding.
+Plugins are matched by integer **plugin API version** (`DataAdapterPluginApi.VERSION` or `IdentityPluginApi.VERSION`, both currently `1`), not by OntoPlato patch versions. As long as the API version is unchanged, an already-built plugin continues to work across OntoPlato upgrades without rebuilding.
 
 1. Check the API version declared by a plugin JAR:
 
 ```bash
+# Data adapter
 unzip -p ontoplato-adapter-dm-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
+
+# Identity plugin
+unzip -p ontoplato-identity-ldap-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Identity-Api-Version|Implementation-Version'
 ```
 
-2. Check the API version expected by your `ontoplato-data-engine` image:
+2. Check the API versions expected by your `ontoplato-data-engine` image:
 
 ```bash
-docker inspect --format '{{ index .Config.Labels "io.ontomato.adapter-api-version" }}' <data-engine-image>
+docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-api-version" }} identity={{ index .Config.Labels "io.ontomato.identity-api-version" }}' <data-engine-image>
 ```
 
-The two integer values must match. If a plugin's `OntoPlato-Adapter-Api-Version` is missing or does not match the running engine, OntoPlato skips only that plugin subdirectory, logs the exact mismatch at startup, and continues starting all other adapters normally.
+The integer values must match. If a plugin's required manifest header is missing or does not match the running engine, OntoPlato skips only that plugin subdirectory, logs the exact mismatch at startup, and continues starting normally.
 
 ## Releases and CI
 
-- **CI**: Every push to `main` and every pull request builds and tests all adapters against `ontomato-ai/OntoPlato` `develop`, so breaking changes to the adapter interface surface early.
-- **Releases**: Pushing a tag named `<adapter>-v<version>` (for example `dm-v1.0.0`, matching `<version>` in `adapters/<adapter>/pom.xml`) builds and tests that adapter against OntoPlato `main` and publishes a GitHub Release with only the adapter JAR attached.
+- **CI**: Every push to `main` and every pull request builds and tests all adapters and identity plugins against `ontomato-ai/OntoPlato` `develop`, so breaking changes to either SPI surface early.
+- **Releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.0` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
 ## License
 
