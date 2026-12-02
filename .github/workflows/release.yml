@@ -1,0 +1,130 @@
+name: Release Adapter
+
+on:
+  push:
+    tags:
+      - "dm-v*"
+      - "db2-v*"
+      - "oracle-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish adapter release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse and validate tag
+        id: tag
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^(dm|db2|oracle)-v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?)$ ]]; then
+            echo "::error::Tag '$TAG' does not match <adapter>-v<version> (e.g. dm-v1.0.0)"
+            exit 1
+          fi
+          ADAPTER="${BASH_REMATCH[1]}"
+          VERSION="${BASH_REMATCH[2]}"
+          POM_VERSION="$(python3 - "adapters/${ADAPTER}/pom.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          el = root.find("m:version", ns)
+          if el is None or not (el.text and el.text.strip()):
+              sys.exit(f"Missing explicit <version> in {sys.argv[1]}")
+          print(el.text.strip())
+          PY
+          )"
+          if [[ "$POM_VERSION" != "$VERSION" ]]; then
+            echo "::error::Tag version '$VERSION' does not match adapters/${ADAPTER}/pom.xml <version> '$POM_VERSION'"
+            exit 1
+          fi
+          echo "adapter=${ADAPTER}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build and test adapter against OntoPlato main
+        run: bash scripts/build-adapter.sh "${{ steps.tag.outputs.adapter }}" --product-ref main --out ./dist/adapters
+
+      - name: Prepare release asset (adapter JAR only, no JDBC driver)
+        id: asset
+        run: |
+          ADAPTER="${{ steps.tag.outputs.adapter }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          shopt -s nullglob
+          JARS=(adapters/"${ADAPTER}"/target/ontoplato-adapter-"${ADAPTER}"-"${VERSION}"-api*.jar)
+          if [[ ${#JARS[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly 1 adapter plugin JAR, found: ${JARS[*]}"
+            exit 1
+          fi
+          PLUGIN_JAR="${JARS[0]}"
+          API_VERSION="$(python3 - "$PLUGIN_JAR" <<'PY'
+          import re, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as zf:
+              manifest = zf.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
+          m = re.search(r"^OntoPlato-Adapter-Api-Version:\s*(\d+)\s*$", manifest, re.MULTILINE)
+          if not m:
+              sys.exit("Missing OntoPlato-Adapter-Api-Version in manifest")
+          print(m.group(1))
+          PY
+          )"
+          DRIVER_COORD="$(python3 - "adapters/${ADAPTER}/pom.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          for dep in root.findall("m:dependencies/m:dependency", ns):
+              scope = dep.find("m:scope", ns)
+              if scope is None or not (scope.text and scope.text.strip()) or scope.text.strip() == "compile":
+                  g = dep.findtext("m:groupId", "", ns).strip()
+                  a = dep.findtext("m:artifactId", "", ns).strip()
+                  v = dep.findtext("m:version", "", ns).strip()
+                  print(f"{g}:{a}:{v}")
+                  sys.exit(0)
+          sys.exit("Failed to resolve vendor JDBC driver coordinate from pom.xml")
+          PY
+          )"
+          echo "plugin_jar=${PLUGIN_JAR}" >> "$GITHUB_OUTPUT"
+          echo "api_version=${API_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "driver_coord=${DRIVER_COORD}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ADAPTER="${{ steps.tag.outputs.adapter }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          API_VERSION="${{ steps.asset.outputs.api_version }}"
+          DRIVER_COORD="${{ steps.asset.outputs.driver_coord }}"
+          PLUGIN_JAR="${{ steps.asset.outputs.plugin_jar }}"
+
+          cat <<EOF > release-notes.md
+          ## OntoPlato Data Adapter: \`${ADAPTER}\` v${VERSION}
+
+          - **Adapter Plugin API Version**: \`${API_VERSION}\` (\`OntoPlato-Adapter-Api-Version: ${API_VERSION}\`)
+          - **Required Vendor JDBC Driver** (not included in release assets): \`${DRIVER_COORD}\`
+
+          ### Installation
+
+          1. Create \`<deploy-dir>/backend_data/adapters/${ADAPTER}/\`.
+          2. Place \`$(basename "${PLUGIN_JAR}")\` and the vendor JDBC driver JAR (\`${DRIVER_COORD}\`) into that directory.
+          3. Restart the data engine: \`docker compose restart datarag\`.
+
+          To build a complete offline directory with the JDBC driver downloaded automatically from Maven Central, run:
+
+          \`\`\`bash
+          bash scripts/build-adapter.sh ${ADAPTER} --product-ref main --out ./dist/adapters
+          \`\`\`
+          EOF
+
+          gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" \
+            --title "${ADAPTER} v${VERSION} (API v${API_VERSION})" \
+            --notes-file release-notes.md
