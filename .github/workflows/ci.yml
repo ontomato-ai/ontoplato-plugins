@@ -21,5 +21,5 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test all adapters against OntoPlato main
-        run: bash scripts/build-adapter.sh all --product-ref main --out ./dist/adapters
+      - name: Build and test all adapters against OntoPlato develop
+        run: bash scripts/build-adapter.sh all --product-ref develop --out ./dist/adapters

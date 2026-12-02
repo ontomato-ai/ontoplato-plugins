@@ -99,7 +99,7 @@ docker inspect --format '{{ index .Config.Labels "io.ontomato.adapter-api-versio
 
 ## 版本管理与 CI / Release
 
-- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `main` 分支构建并运行三款适配器的单测。
+- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行三款适配器的单测，产品接口一有破坏性改动就能发现。
 - **Release**：推送 `<适配器名>-v<版本>` 标签（例如 `dm-v1.0.0`，须与 `adapters/<适配器名>/pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release，附件仅放适配器 JAR，不附带厂商驱动。
 
 ## 开源协议

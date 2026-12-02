@@ -99,7 +99,7 @@ The two integer values must match. If a plugin's `OntoPlato-Adapter-Api-Version`
 
 ## Releases and CI
 
-- **CI**: Every push to `main` and every pull request builds and tests all adapters against `ontomato-ai/OntoPlato` `main`.
+- **CI**: Every push to `main` and every pull request builds and tests all adapters against `ontomato-ai/OntoPlato` `develop`, so breaking changes to the adapter interface surface early.
 - **Releases**: Pushing a tag named `<adapter>-v<version>` (for example `dm-v1.0.0`, matching `<version>` in `adapters/<adapter>/pom.xml`) builds and tests that adapter against OntoPlato `main` and publishes a GitHub Release with only the adapter JAR attached.
 
 ## License
