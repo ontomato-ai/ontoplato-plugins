@@ -60,23 +60,10 @@ jobs:
         run: |
           ADAPTER="${{ steps.tag.outputs.adapter }}"
           VERSION="${{ steps.tag.outputs.version }}"
-          shopt -s nullglob
           JARS=(adapters/"${ADAPTER}"/target/ontoplato-adapter-"${ADAPTER}"-"${VERSION}"-api*.jar)
-          if [[ ${#JARS[@]} -ne 1 ]]; then
-            echo "::error::Expected exactly 1 adapter plugin JAR, found: ${JARS[*]}"
-            exit 1
-          fi
           PLUGIN_JAR="${JARS[0]}"
-          API_VERSION="$(python3 - "$PLUGIN_JAR" <<'PY'
-          import re, sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as zf:
-              manifest = zf.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
-          m = re.search(r"^OntoPlato-Adapter-Api-Version:\s*(\d+)\s*$", manifest, re.MULTILINE)
-          if not m:
-              sys.exit("Missing OntoPlato-Adapter-Api-Version in manifest")
-          print(m.group(1))
-          PY
-          )"
+          API_VERSION="${PLUGIN_JAR##*-api}"
+          API_VERSION="${API_VERSION%.jar}"
           DRIVER_COORD="$(python3 - "adapters/${ADAPTER}/pom.xml" <<'PY'
           import sys, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()

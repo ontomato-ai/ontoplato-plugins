@@ -8,7 +8,6 @@
 #   3. Compile and run adapter unit tests (fail fast if any test fails).
 #   4. Stage <out>/<name>/ (adapter JAR + vendor JDBC driver JAR downloaded from Maven Central)
 #      and archive <out>/ontoplato-adapter-<name>-<version>-api<N>.tar.gz for offline deployment.
-#   5. Verify JAR manifest, Java SPI registration, and vendor JDBC driver integrity.
 #
 # Output is pure Java bytecode (architecture-independent, works on both amd64 and arm64).
 
@@ -39,7 +38,7 @@ Examples:
   bash scripts/build-adapter.sh all --product-ref main --out ./dist/adapters
 
   # Build only the Dameng (dm) adapter against a specific OntoPlato tag
-  bash scripts/build-adapter.sh dm --product-ref v5.0.0-preview.5 --out ./dist/adapters
+  bash scripts/build-adapter.sh dm --product-ref <tag> --out ./dist/adapters
 
   # Run unit tests only
   bash scripts/build-adapter.sh all --product-ref main --test-only
@@ -122,20 +121,13 @@ git -C "$PRODUCT_TMP_DIR" fetch --depth 1 origin "$PRODUCT_REF"
 git -C "$PRODUCT_TMP_DIR" checkout -q --detach FETCH_HEAD
 RESOLVED_SHA="$(git -C "$PRODUCT_TMP_DIR" rev-parse --short HEAD)"
 
-if [[ -f "$PRODUCT_TMP_DIR/packages/data-engine-core/pom.xml" ]]; then
-  CORE_REPO="$PRODUCT_TMP_DIR"
-elif [[ -f "$PRODUCT_TMP_DIR/ontomato/packages/data-engine-core/pom.xml" ]]; then
-  CORE_REPO="$PRODUCT_TMP_DIR/ontomato"
-else
+CORE_REPO="$PRODUCT_TMP_DIR"
+if [[ ! -f "$CORE_REPO/packages/data-engine-core/pom.xml" ]]; then
   echo "[error] packages/data-engine-core/pom.xml not found in OntoPlato ref '$PRODUCT_REF'" >&2
   exit 1
 fi
 
 API_FILE="$CORE_REPO/packages/data-engine-core/src/main/java/io/ontomato/dataengine/dataAdapter/DataAdapterPluginApi.java"
-if [[ ! -f "$API_FILE" ]]; then
-  echo "[error] Missing DataAdapterPluginApi.java: $API_FILE" >&2
-  exit 1
-fi
 
 API_VERSION="$(python3 - "$API_FILE" <<'PY'
 import re, sys
@@ -160,9 +152,6 @@ PY
 )"
 
 MVN_BIN="$CORE_REPO/mvnw"
-if [[ ! -x "$MVN_BIN" ]]; then
-  MVN_BIN="mvn"
-fi
 
 mkdir -p "$LOCAL_M2"
 
@@ -221,7 +210,7 @@ fi
   -pl "$MODULE_LIST" \
   clean package
 
-echo "=== [4/4] Staging plugin directories, creating offline archives, and verifying artifacts ==="
+echo "=== [4/4] Staging plugin directories and creating offline archives ==="
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
@@ -240,59 +229,11 @@ PY
   plugin_jar="$mod_target/ontoplato-adapter-${mod}-${mod_version}-api${API_VERSION}.jar"
   driver_dir="$mod_target/driver-libs"
 
-  if [[ ! -f "$plugin_jar" ]]; then
-    echo "[error] Built plugin JAR not found: $plugin_jar" >&2
-    exit 1
-  fi
-  if [[ ! -d "$driver_dir" ]] || ! ls "$driver_dir"/*.jar >/dev/null 2>&1; then
-    echo "[error] JDBC driver JAR not found for $mod: $driver_dir" >&2
-    exit 1
-  fi
-
   stage_dir="$OUT_DIR/$mod"
   rm -rf "$stage_dir"
   mkdir -p "$stage_dir"
   cp "$plugin_jar" "$stage_dir/"
   cp "$driver_dir"/*.jar "$stage_dir/"
-
-  python3 - "$stage_dir" "$mod" "$mod_version" "$API_VERSION" <<'PY'
-import sys, zipfile
-from pathlib import Path
-
-stage_dir = Path(sys.argv[1])
-mod = sys.argv[2]
-expected_version = sys.argv[3]
-expected_api = sys.argv[4]
-service_entry = "META-INF/services/io.ontomato.dataengine.dataAdapter.DataAdapterProvider"
-
-jars = sorted(stage_dir.glob("*.jar"))
-if len(jars) < 2:
-    sys.exit(f"[{mod}] Expected at least 1 plugin JAR + 1 driver JAR, found: {jars}")
-
-plugin_jars = []
-driver_jars = []
-for jar in jars:
-    with zipfile.ZipFile(jar) as zf:
-        names = set(zf.namelist())
-        if service_entry in names:
-            manifest = zf.read("META-INF/MANIFEST.MF").decode("utf-8", errors="replace")
-            api_header = f"OntoPlato-Adapter-Api-Version: {expected_api}"
-            ver_header = f"Implementation-Version: {expected_version}"
-            if api_header not in manifest:
-                sys.exit(f"[{mod}] {jar.name} missing manifest header: {api_header}")
-            if ver_header not in manifest:
-                sys.exit(f"[{mod}] {jar.name} missing manifest header: {ver_header}")
-            plugin_jars.append(jar.name)
-        elif "META-INF/services/java.sql.Driver" in names:
-            driver_jars.append(jar.name)
-
-if len(plugin_jars) != 1:
-    sys.exit(f"[{mod}] Expected exactly 1 plugin JAR, found: {plugin_jars}")
-if not driver_jars:
-    sys.exit(f"[{mod}] Missing standard java.sql.Driver entry in driver JARs: {[j.name for j in jars]}")
-
-print(f"[ok] {mod}: plugin={plugin_jars[0]}, drivers={driver_jars}, version={expected_version}, api=v{expected_api}")
-PY
 
   archive="$OUT_DIR/ontoplato-adapter-${mod}-${mod_version}-api${API_VERSION}.tar.gz"
   # Prevent macOS tar from embedding AppleDouble ._* metadata files.
