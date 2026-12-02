@@ -131,7 +131,7 @@ jobs:
 
           1. Create \`<deploy-dir>/backend_data/adapters/${PLUGIN_ID}/\`.
           2. Place \`$(basename "${PLUGIN_JAR}")\` and the vendor JDBC driver JAR (\`${DRIVER_COORD}\`) into that directory.
-          3. Restart the data engine: \`docker compose restart datarag\`.
+          3. Restart the data engine: \`docker compose restart data-engine\`.
 
           To build a complete offline directory with the JDBC driver downloaded automatically from Maven Central, run:
 
@@ -154,7 +154,7 @@ jobs:
 
           1. Extract \`$(basename "${ARCHIVE}")\` into \`<deploy-dir>/backend_data/identity-plugins/\` (or place \`$(basename "${PLUGIN_JAR}")\` in \`<deploy-dir>/backend_data/identity-plugins/${PLUGIN_ID}/\`).
           2. Register \`${PLUGIN_ID}\` in \`<deploy-dir>/backend_data/identity-plugins.yaml\` with your LDAP \`settings\` and put credentials in \`.env\`.
-          3. Restart the data engine: \`docker compose restart datarag\`.
+          3. Restart the data engine: \`docker compose restart data-engine\`.
           EOF
 
             gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" "${ARCHIVE}" \

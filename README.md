@@ -71,7 +71,7 @@ Each plugin must live in its own subdirectory under `<deploy-dir>/backend_data/a
 ```bash
 mkdir -p <deploy-dir>/backend_data/adapters
 tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/adapters/
-cd <deploy-dir> && docker compose restart datarag
+cd <deploy-dir> && docker compose restart data-engine
 ```
 
 #### Option B: From a GitHub Release
@@ -80,7 +80,7 @@ GitHub Release assets for data adapters contain **only the adapter plugin JAR** 
 
 1. Download `ontoplato-adapter-<name>-<version>-api<N>.jar` from [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases).
 2. Download the matching vendor JDBC driver JAR (see the table above) from Maven Central or the database vendor.
-3. Place both JARs in `<deploy-dir>/backend_data/adapters/<name>/` and restart `datarag`.
+3. Place both JARs in `<deploy-dir>/backend_data/adapters/<name>/` and restart `data-engine`.
 
 ### Identity Plugins (Standard LDAP)
 
@@ -94,11 +94,11 @@ tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <deploy-di
 This creates `<deploy-dir>/backend_data/identity-plugins/standard-ldap/ontoplato-identity-ldap-1.0.0-api1.jar`.
 
 2. Register `standard-ldap` in `<deploy-dir>/backend_data/identity-plugins.yaml` (see [identity/ldap/README.md](identity/ldap/README.md)), put credentials such as `LDAP_BIND_PASSWORD` in `<deploy-dir>/.env`, and ensure `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml` is set.
-3. Recreate or restart the data engine (`docker compose up -d datarag` after `.env` changes, or `docker compose restart datarag` for YAML/JAR changes).
+3. Recreate or restart the data engine (`docker compose up -d data-engine` after `.env` changes, or `docker compose restart data-engine` for YAML/JAR changes).
 
 ### Uninstalling
 
-Remove the plugin subdirectory under `backend_data/adapters/<name>/` or `backend_data/identity-plugins/<id>/` (and its entry in `identity-plugins.yaml` if applicable), then restart `datarag`.
+Remove the plugin subdirectory under `backend_data/adapters/<name>/` or `backend_data/identity-plugins/<id>/` (and its entry in `identity-plugins.yaml` if applicable), then restart `data-engine`.
 
 ## Checking API Version Compatibility
 

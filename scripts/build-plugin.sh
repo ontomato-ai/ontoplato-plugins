@@ -418,4 +418,4 @@ if [[ "$NEED_IDENTITY_API" -eq 1 ]]; then
   echo "Install identity plugin into a deployment:"
   echo "  tar -xzf $IDENTITY_OUT/<artifact>-<version>-api${IDENTITY_API_VERSION}.tar.gz -C <deploy-dir>/backend_data/identity-plugins/"
 fi
-echo "Then restart the data engine: docker compose restart datarag"
+echo "Then restart the data engine: docker compose restart data-engine"

@@ -71,7 +71,7 @@ bash scripts/build-plugin.sh all --product-ref main --test-only
 ```bash
 mkdir -p <部署目录>/backend_data/adapters
 tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.0-api1.tar.gz -C <部署目录>/backend_data/adapters/
-cd <部署目录> && docker compose restart datarag
+cd <部署目录> && docker compose restart data-engine
 ```
 
 #### 方式二：使用 GitHub Release 产物
@@ -80,7 +80,7 @@ cd <部署目录> && docker compose restart datarag
 
 1. 从 [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases) 下载 `ontoplato-adapter-<name>-<version>-api<N>.jar`。
 2. 按上表坐标从 Maven Central 或数据库厂商处获取对应的 JDBC 驱动 JAR。
-3. 将两个 JAR 一并放进 `<部署目录>/backend_data/adapters/<name>/` 并重启 `datarag`。
+3. 将两个 JAR 一并放进 `<部署目录>/backend_data/adapters/<name>/` 并重启 `data-engine`。
 
 ### 身份插件（标准 LDAP）
 
@@ -94,11 +94,11 @@ tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <部署目
 解压后得到 `<部署目录>/backend_data/identity-plugins/standard-ldap/ontoplato-identity-ldap-1.0.0-api1.jar`。
 
 2. 在 `<部署目录>/backend_data/identity-plugins.yaml` 中登记 `standard-ldap` 与现场 `settings`（详见 [identity/ldap/README.md](identity/ldap/README.md)），将 `LDAP_BIND_PASSWORD` 等凭据写入 `<部署目录>/.env`，并确认 `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml`。
-3. 改动 `.env` 后执行 `docker compose up -d datarag` 重建后端容器；仅改 YAML 或 JAR 时执行 `docker compose restart datarag`。
+3. 改动 `.env` 后执行 `docker compose up -d data-engine` 重建后端容器；仅改 YAML 或 JAR 时执行 `docker compose restart data-engine`。
 
 ### 卸载
 
-删除 `backend_data/adapters/<name>/` 或 `backend_data/identity-plugins/<id>/` 子目录（身份插件同时从 `identity-plugins.yaml` 移除登记项）后重启 `datarag`。
+删除 `backend_data/adapters/<name>/` 或 `backend_data/identity-plugins/<id>/` 子目录（身份插件同时从 `identity-plugins.yaml` 移除登记项）后重启 `data-engine`。
 
 ## 按接口版本号判断兼容
 
