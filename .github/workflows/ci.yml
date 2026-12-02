@@ -7,8 +7,8 @@ on:
   pull_request:
 
 jobs:
-  adapters:
-    name: Build and test adapters
+  plugins:
+    name: Build and test plugins
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -21,5 +21,5 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test all adapters against OntoPlato develop
-        run: bash scripts/build-adapter.sh all --product-ref develop --out ./dist/adapters
+      - name: Build and test all adapters and identity plugins against OntoPlato develop
+        run: bash scripts/build-plugin.sh all --product-ref develop --out ./dist

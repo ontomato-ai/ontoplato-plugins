@@ -26,7 +26,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
-        <!-- Overridden by scripts/build-adapter.sh from the target OntoPlato ref -->
+        <!-- Overridden by scripts/build-plugin.sh from the target OntoPlato ref -->
         <ontomato.core.version>5.0.0-dev</ontomato.core.version>
         <adapter.api.version>1</adapter.api.version>
         <lombok.version>1.18.38</lombok.version>
