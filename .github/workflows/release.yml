@@ -7,6 +7,7 @@ on:
       - "db2-v*"
       - "oracle-v*"
       - "ldap-v*"
+      - "wecom-v*"
 
 permissions:
   contents: write
@@ -23,13 +24,13 @@ jobs:
         id: tag
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^(dm|db2|oracle|ldap)-v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?)$ ]]; then
-            echo "::error::Tag '$TAG' does not match <plugin>-v<version> (e.g. dm-v1.0.0 or ldap-v1.0.0)"
+          if [[ ! "$TAG" =~ ^(dm|db2|oracle|ldap|wecom)-v([0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?)$ ]]; then
+            echo "::error::Tag '$TAG' does not match <plugin>-v<version> (e.g. dm-v1.0.0, ldap-v1.0.0, or wecom-v1.0.0)"
             exit 1
           fi
           PLUGIN="${BASH_REMATCH[1]}"
           VERSION="${BASH_REMATCH[2]}"
-          if [[ "$PLUGIN" == "ldap" ]]; then
+          if [[ "$PLUGIN" == "ldap" || "$PLUGIN" == "wecom" ]]; then
             KIND="identity"
             MODULE_DIR="identity/${PLUGIN}"
           else
@@ -144,17 +145,28 @@ jobs:
               --title "${PLUGIN} v${VERSION} (API v${API_VERSION})" \
               --notes-file release-notes.md
           else
+            HAS_RUNTIME_DEPS=0
+            if [[ -d "${MODULE_DIR}/target/plugin-libs" ]] && find "${MODULE_DIR}/target/plugin-libs" -maxdepth 1 -type f -name '*.jar' | grep -q .; then
+              HAS_RUNTIME_DEPS=1
+            fi
+            if [[ "$HAS_RUNTIME_DEPS" -eq 1 ]]; then
+              DEPS_NOTE="Bundled in \`$(basename "${ARCHIVE}")\` (extract the archive so all runtime dependency JARs stay in the plugin subdirectory)"
+              INSTALL_STEP="1. Extract \`$(basename "${ARCHIVE}")\` into \`<deploy-dir>/backend_data/identity-plugins/\` (do not install the bare plugin JAR alone; the archive includes required runtime dependencies)."
+            else
+              DEPS_NOTE="None (uses JDK standard library only)"
+              INSTALL_STEP="1. Extract \`$(basename "${ARCHIVE}")\` into \`<deploy-dir>/backend_data/identity-plugins/\` (or place \`$(basename "${PLUGIN_JAR}")\` in \`<deploy-dir>/backend_data/identity-plugins/${PLUGIN_ID}/\`)."
+            fi
             cat <<EOF > release-notes.md
           ## OntoPlato Identity Plugin: \`${PLUGIN_ID}\` v${VERSION}
 
           - **Identity Plugin API Version**: \`${API_VERSION}\` (\`OntoPlato-Identity-Api-Version: ${API_VERSION}\`)
-          - **Runtime Dependencies**: None (uses JDK JNDI only)
+          - **Runtime Dependencies**: ${DEPS_NOTE}
 
           ### Installation
 
-          1. Extract \`$(basename "${ARCHIVE}")\` into \`<deploy-dir>/backend_data/identity-plugins/\` (or place \`$(basename "${PLUGIN_JAR}")\` in \`<deploy-dir>/backend_data/identity-plugins/${PLUGIN_ID}/\`).
-          2. Register \`${PLUGIN_ID}\` in \`<deploy-dir>/backend_data/identity-plugins.yaml\` with your LDAP \`settings\` and put credentials in \`.env\`.
-          3. Restart the data engine: \`docker compose restart data-engine\`.
+          ${INSTALL_STEP}
+          2. Register \`${PLUGIN_ID}\` in \`<deploy-dir>/backend_data/identity-plugins.yaml\` with your site \`settings\` and put credentials in \`.env\` (see \`identity/${PLUGIN}/README.md\`).
+          3. Recreate or restart the data engine (\`docker compose up -d --force-recreate data-engine\` after \`.env\` changes, or \`docker compose restart data-engine\` for YAML/JAR changes).
           EOF
 
             gh release create "${GITHUB_REF_NAME}" "${PLUGIN_JAR}" "${ARCHIVE}" \

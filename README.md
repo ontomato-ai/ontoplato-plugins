@@ -23,8 +23,11 @@ OntoPlato provides local authentication built-in and loads external authenticati
 | Plugin | Default Plugin ID | Module Path | Version | Capabilities | Runtime Dependencies |
 | --- | --- | --- | --- | --- | --- |
 | `ldap` | `standard-ldap` | `identity/ldap` | `1.0.0` | `password` | None (JDK JNDI) |
+| `wecom` | `wecom` | `identity/wecom` | `1.0.0` | `redirect`, `directory` | `com.google.code.gson:gson:2.11.0` (bundled in offline `.tar.gz`) |
 
-See [identity/ldap/README.md](identity/ldap/README.md) for settings and `identity-plugins.yaml` examples.
+See [identity/ldap/README.md](identity/ldap/README.md) and [identity/wecom/README.md](identity/wecom/README.md) for settings and `identity-plugins.yaml` examples.
+
+> **Compatibility note for `wecom`:** `wecom` `1.0.0` requires an OntoPlato build whose `IdentityPlugin.BeginRequest` includes `userAgent()` (available on `OntoPlato` `develop` and releases cut after that change; older `api1` builds before `BeginRequest.userAgent()` are not compatible). When building from source before a release lands on `main`, pass `--product-ref develop`.
 
 Each plugin maintains its own independent `<version>` in its module `pom.xml`.
 
@@ -38,8 +41,9 @@ Prerequisites: Java 21+, Git, Python 3, and network access to GitHub and Maven C
 # Build all adapters and identity plugins against OntoPlato main
 bash scripts/build-plugin.sh all --product-ref main --out ./dist
 
-# Build only the standard LDAP identity plugin
+# Build only the standard LDAP or WeCom identity plugin
 bash scripts/build-plugin.sh ldap --product-ref main --out ./dist/identity
+bash scripts/build-plugin.sh wecom --product-ref develop --out ./dist/identity
 
 # Build only the Dameng (dm) adapter against a specific OntoPlato tag
 bash scripts/build-plugin.sh dm --product-ref v5.0.0-preview.5 --out ./dist/adapters
@@ -82,19 +86,19 @@ GitHub Release assets for data adapters contain **only the adapter plugin JAR** 
 2. Download the matching vendor JDBC driver JAR (see the table above) from Maven Central or the database vendor.
 3. Place both JARs in `<deploy-dir>/backend_data/adapters/<name>/` and restart `data-engine`.
 
-### Identity Plugins (Standard LDAP)
+### Identity Plugins (`standard-ldap`, `wecom`)
 
-1. Extract the offline archive (from local build or GitHub Release) into `backend_data/identity-plugins/`:
+1. Extract the offline archive (from local build or GitHub Release) into `backend_data/identity-plugins/` (always use the `.tar.gz` archive for plugins with runtime dependencies such as `wecom`):
 
 ```bash
 mkdir -p <deploy-dir>/backend_data/identity-plugins
 tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
+# Or for WeCom:
+tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
 ```
 
-This creates `<deploy-dir>/backend_data/identity-plugins/standard-ldap/ontoplato-identity-ldap-1.0.0-api1.jar`.
-
-2. Register `standard-ldap` in `<deploy-dir>/backend_data/identity-plugins.yaml` (see [identity/ldap/README.md](identity/ldap/README.md)), put credentials such as `LDAP_BIND_PASSWORD` in `<deploy-dir>/.env`, and ensure `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml` is set.
-3. Recreate or restart the data engine (`docker compose up -d data-engine` after `.env` changes, or `docker compose restart data-engine` for YAML/JAR changes).
+2. Register the plugin in `<deploy-dir>/backend_data/identity-plugins.yaml` (see [identity/ldap/README.md](identity/ldap/README.md) or [identity/wecom/README.md](identity/wecom/README.md)), put credentials in `<deploy-dir>/.env`, and ensure `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml` is set.
+3. Recreate or restart the data engine (`docker compose up -d --force-recreate data-engine` after `.env` changes, or `docker compose restart data-engine` for YAML/JAR changes).
 
 ### Uninstalling
 
