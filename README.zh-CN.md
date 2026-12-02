@@ -23,8 +23,11 @@ OntoPlato 产品本身仅内置本地账号登录，外部身份认证与目录�
 | 插件 | 默认插件 ID | 模块路径 | 版本 | 能力 | 运行时依赖 |
 | --- | --- | --- | --- | --- | --- |
 | `ldap` | `standard-ldap` | `identity/ldap` | `1.0.0` | `password` | 无（仅使用 JDK JNDI） |
+| `wecom` | `wecom` | `identity/wecom` | `1.0.0` | `redirect`、`directory` | `com.google.code.gson:gson:2.11.0`（已打入离线 `.tar.gz`） |
 
-配置项与 `identity-plugins.yaml` 示例见 [identity/ldap/README.md](identity/ldap/README.md)。
+配置项与 `identity-plugins.yaml` 示例见 [identity/ldap/README.md](identity/ldap/README.md) 与 [identity/wecom/README.zh-CN.md](identity/wecom/README.zh-CN.md)。
+
+> **`wecom` 版本兼容说明：** `wecom` `1.0.0` 要求 OntoPlato 的 `IdentityPlugin.BeginRequest` 包含 `userAgent()`（已在 `OntoPlato` `develop` 及之后切出的发行版中提供；在此之前的旧 `api1` 构建不兼容）。在该改动合入 `OntoPlato` `main` 之前，请使用 `--product-ref develop` 本地构建，并仅在 `main` 已包含该改动后再打 `wecom-v*` 发布标签。
 
 每款插件在各自模块的 `pom.xml` 中独立维护 `<version>`。
 
@@ -38,8 +41,9 @@ OntoPlato 产品本身仅内置本地账号登录，外部身份认证与目录�
 # 对着 OntoPlato main 一次构建全部适配器与身份插件
 bash scripts/build-plugin.sh all --product-ref main --out ./dist
 
-# 仅构建标准 LDAP 身份插件
+# 仅构建标准 LDAP 或企业微信身份插件
 bash scripts/build-plugin.sh ldap --product-ref main --out ./dist/identity
+bash scripts/build-plugin.sh wecom --product-ref develop --out ./dist/identity
 
 # 对着指定 OntoPlato 标签仅构建达梦适配器
 bash scripts/build-plugin.sh dm --product-ref v5.0.0-preview.5 --out ./dist/adapters
@@ -82,19 +86,19 @@ cd <部署目录> && docker compose restart data-engine
 2. 按上表坐标从 Maven Central 或数据库厂商处获取对应的 JDBC 驱动 JAR。
 3. 将两个 JAR 一并放进 `<部署目录>/backend_data/adapters/<name>/` 并重启 `data-engine`。
 
-### 身份插件（标准 LDAP）
+### 身份插件（标准 LDAP、企业微信）
 
-1. 将本地构建或 GitHub Release 中的离线包解压到 `backend_data/identity-plugins/`：
+1. 将本地构建或 GitHub Release 中的离线包解压到 `backend_data/identity-plugins/`（含运行时依赖的插件如 `wecom` 请务必使用 `.tar.gz` 完整离线包）：
 
 ```bash
 mkdir -p <部署目录>/backend_data/identity-plugins
 tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
+# 或企业微信插件：
+tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
 ```
 
-解压后得到 `<部署目录>/backend_data/identity-plugins/standard-ldap/ontoplato-identity-ldap-1.0.0-api1.jar`。
-
-2. 在 `<部署目录>/backend_data/identity-plugins.yaml` 中登记 `standard-ldap` 与现场 `settings`（详见 [identity/ldap/README.md](identity/ldap/README.md)），将 `LDAP_BIND_PASSWORD` 等凭据写入 `<部署目录>/.env`，并确认 `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml`。
-3. 改动 `.env` 后执行 `docker compose up -d data-engine` 重建后端容器；仅改 YAML 或 JAR 时执行 `docker compose restart data-engine`。
+2. 在 `<部署目录>/backend_data/identity-plugins.yaml` 中登记插件与现场 `settings`（详见 [identity/ldap/README.md](identity/ldap/README.md) 或 [identity/wecom/README.zh-CN.md](identity/wecom/README.zh-CN.md)），将凭据写入 `<部署目录>/.env`，并确认 `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml`。
+3. 改动 `.env` 后执行 `docker compose up -d --force-recreate data-engine` 重建后端容器；仅改 YAML 或 JAR 时执行 `docker compose restart data-engine`。
 
 ### 卸载
 

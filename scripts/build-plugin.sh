@@ -29,7 +29,7 @@ Usage:
 Targets:
   dm | db2 | oracle         Build a single data adapter under adapters/
   adapters                  Build all data adapters under adapters/
-  ldap                      Build the standard LDAP identity plugin under identity/
+  ldap | wecom              Build a single identity plugin under identity/
   identity                  Build all identity plugins under identity/
   all                       Build all data adapters and identity plugins in this repo
   <plugin-dir>              Path to an external Maven plugin directory containing pom.xml
@@ -48,8 +48,9 @@ Examples:
   # Build all adapters and identity plugins against OntoPlato main
   bash scripts/build-plugin.sh all --product-ref main --out ./dist
 
-  # Build only the standard LDAP identity plugin
+  # Build only the standard LDAP or WeCom identity plugin
   bash scripts/build-plugin.sh ldap --product-ref main --out ./dist/identity
+  bash scripts/build-plugin.sh wecom --product-ref main --out ./dist/identity
 
   # Build only the Dameng (dm) data adapter
   bash scripts/build-plugin.sh dm --product-ref main --out ./dist/adapters
@@ -122,15 +123,15 @@ case "$TARGET" in
   adapters)
     ADAPTER_MODULES=(dm db2 oracle)
     ;;
-  ldap)
+  ldap|wecom)
     IDENTITY_MODULES=("$TARGET")
     ;;
   identity)
-    IDENTITY_MODULES=(ldap)
+    IDENTITY_MODULES=(ldap wecom)
     ;;
   all)
     ADAPTER_MODULES=(dm db2 oracle)
-    IDENTITY_MODULES=(ldap)
+    IDENTITY_MODULES=(ldap wecom)
     ;;
   *)
     if [[ -d "$TARGET" ]] && [[ -f "$TARGET/pom.xml" ]]; then

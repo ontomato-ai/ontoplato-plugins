@@ -18,6 +18,7 @@
 
     <modules>
         <module>ldap</module>
+        <module>wecom</module>
     </modules>
 
     <properties>
@@ -27,6 +28,7 @@
         <!-- Overridden by scripts/build-plugin.sh from the target OntoPlato ref -->
         <ontomato.core.version>5.0.0-dev</ontomato.core.version>
         <identity.api.version>1</identity.api.version>
+        <gson.version>2.11.0</gson.version>
         <junit.version>5.12.2</junit.version>
         <unboundid.ldapsdk.version>7.0.2</unboundid.ldapsdk.version>
     </properties>
