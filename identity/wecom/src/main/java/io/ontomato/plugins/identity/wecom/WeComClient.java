@@ -130,10 +130,14 @@ final class WeComClient implements AutoCloseable {
         if (errCode != 0) {
             throw new WeComApiException("agent/get", errCode);
         }
+        long returnedAgentId = requiredPositiveLongField(body, "agentid", "agent/get");
+        if (!Long.toString(returnedAgentId).equals(agentId)) {
+            throw new IOException("WeCom agent/get response 'agentid' does not match requested agent");
+        }
 
         List<String> allowUserIds = new ArrayList<>();
-        JsonObject allowUserInfos = requiredObjectField(body, "allow_userinfos", "agent/get");
-        JsonArray users = optionalArrayField(allowUserInfos, "user", "agent/get");
+        JsonObject allowUserInfos = optionalObjectField(body, "allow_userinfos", "agent/get");
+        JsonArray users = allowUserInfos == null ? null : optionalArrayField(allowUserInfos, "user", "agent/get");
         if (users != null) {
             for (JsonElement element : users) {
                 JsonObject userObj = requireObject(element, "agent/get allow_userinfos.user item");
@@ -142,8 +146,8 @@ final class WeComClient implements AutoCloseable {
         }
 
         List<Long> allowPartyIds = new ArrayList<>();
-        JsonObject allowPartys = requiredObjectField(body, "allow_partys", "agent/get");
-        JsonArray partyIds = optionalArrayField(allowPartys, "partyid", "agent/get");
+        JsonObject allowPartys = optionalObjectField(body, "allow_partys", "agent/get");
+        JsonArray partyIds = allowPartys == null ? null : optionalArrayField(allowPartys, "partyid", "agent/get");
         if (partyIds != null) {
             for (JsonElement element : partyIds) {
                 allowPartyIds.add(requirePositiveLong(element, "agent/get allow_partys.partyid"));
@@ -151,8 +155,8 @@ final class WeComClient implements AutoCloseable {
         }
 
         List<Long> allowTagIds = new ArrayList<>();
-        JsonObject allowTags = requiredObjectField(body, "allow_tags", "agent/get");
-        JsonArray tagIds = optionalArrayField(allowTags, "tagid", "agent/get");
+        JsonObject allowTags = optionalObjectField(body, "allow_tags", "agent/get");
+        JsonArray tagIds = allowTags == null ? null : optionalArrayField(allowTags, "tagid", "agent/get");
         if (tagIds != null) {
             for (JsonElement element : tagIds) {
                 allowTagIds.add(requirePositiveLong(element, "agent/get allow_tags.tagid"));
@@ -336,10 +340,13 @@ final class WeComClient implements AutoCloseable {
         return element.getAsJsonObject();
     }
 
-    private static JsonObject requiredObjectField(JsonObject obj, String key, String operation) throws IOException {
+    private static JsonObject optionalObjectField(JsonObject obj, String key, String operation) throws IOException {
         JsonElement element = obj.get(key);
-        if (element == null || !element.isJsonObject()) {
-            throw new IOException("WeCom " + operation + " response is missing object field '" + key + "'");
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonObject()) {
+            throw new IOException("WeCom " + operation + " field '" + key + "' must be a JSON object");
         }
         return element.getAsJsonObject();
     }
