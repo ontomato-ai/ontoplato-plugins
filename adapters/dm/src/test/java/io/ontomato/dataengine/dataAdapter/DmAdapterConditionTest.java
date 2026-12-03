@@ -29,33 +29,50 @@ class DmAdapterConditionTest {
 					Map.of("name", "region", "type", "varchar", "enable", true),
 					Map.of("name", "owner", "type", "varchar", "enable", true),
 					Map.of("name", "supporters", "type", "varchar", "enable", true),
+					Map.of("name", "notes", "type", "text", "enable", true),
 					Map.of("name", "amount", "type", "int", "enable", true)));
 
 	private static DataAdapter leads() throws Exception {
 		DataAdapterConnection connection = new DataAdapterConnection();
 		connection.put("url", "jdbc:h2:mem:dm" + System.nanoTime() + ";MODE=Oracle;DB_CLOSE_DELAY=-1");
 		try (Connection c = DriverManager.getConnection(connection.get("url"))) {
-			c.createStatement().execute("CREATE TABLE lead (\"id\" VARCHAR(20), \"region\" VARCHAR(20), "
-					+ "\"owner\" VARCHAR(20), \"supporters\" VARCHAR(40), \"amount\" INT)");
-			c.createStatement().execute("INSERT INTO lead VALUES ('L1', '华东', '甲', '50%_off', 10), "
-					+ "('L2', '华北', '乙', 'acb', 20), ('L3', '华南', '丙', 'a_b', 30), ('L4', NULL, NULL, 'x', 40)");
+			c.createStatement().execute("CREATE TABLE lead (\"id\" VARCHAR(20), \"region\" VARCHAR(40), "
+					+ "\"owner\" VARCHAR(20), \"supporters\" VARCHAR(40), \"notes\" CLOB, \"amount\" INT)");
+			c.createStatement().execute("INSERT INTO lead VALUES "
+					+ "('L1', '华东', '甲', '50%_off', 'long_alpha 50%_detail', 10), "
+					+ "('L2', '华北', '乙', 'acb', 'long_beta', 20), "
+					+ "('L3', '华南', '丙', 'a_b', 'long_gamma', 30), "
+					+ "('L4', NULL, NULL, 'x', NULL, 40)");
 		}
 		return new DmAdapter(connection, Map.of("classDef", List.of(LEAD_CLASS), "relationship_rule", Map.of()));
 	}
 
 	private static JSONObject leadQuery(JSONObject properties) {
+		return leadQueryWithConditions(properties == null ? null : JSONObject.of("properties", properties), null, null);
+	}
+
+	private static JSONObject leadQueryWithConditions(JSONObject conditions, JSONObject sort, JSONObject limit) {
 		JSONObject object = JSONObject.of("class", "lead", "variable", "l", "idx", 0);
-		if (properties != null) {
-			object.put("conditions", JSONObject.of("properties", properties));
+		if (conditions != null) {
+			object.put("conditions", conditions);
+		}
+		JSONObject output = JSONObject.of("fields",
+				JSONArray.of(JSONObject.of("variable", "l", "field", "id", "as", "id")));
+		if (sort != null) {
+			output.put("sort", sort);
+		}
+		if (limit != null) {
+			output.put("limit", limit);
 		}
 		JSONObject step = new JSONObject();
 		step.put("graph", JSONObject.of("patterns", JSONArray.of(JSONObject.of("objects", JSONArray.of(object)))));
-		step.put("output", JSONObject.of("fields", JSONArray.of(JSONObject.of("variable", "l", "field", "id", "as", "id"))));
+		step.put("output", output);
 		return JSONObject.of("answer", JSONObject.of("steps", JSONArray.of(step)));
 	}
 
 	private static Set<String> ids(DataAdapter adapter, JSONObject dsl) throws Exception {
-		String result = adapter.executeDsl(JSONArray.of(dsl).toJSONString(), "h2", null, new ArrayList<>());
+		String result = DslAdapterExecution.execute(adapter, JSONArray.of(dsl).toJSONString(), "h2", null,
+				new ArrayList<>());
 		Set<String> out = new TreeSet<>();
 		for (Object row : JSON.parseArray(result).getJSONObject(0).getJSONArray("answer")) {
 			out.add(((JSONObject) row).getString("id"));
@@ -81,6 +98,12 @@ class DmAdapterConditionTest {
 				"{'operator':'logic','and':[{'field':'supporters','operator':'like','value':'a\\\\_b','escape':'\\\\'}]}"))));
 		assertEquals(Set.of("L1"), ids(adapter, leadQuery(cond(
 				"{'operator':'logic','and':[{'field':'supporters','operator':'like','value':'\\\\%','escape':'\\\\'}]}"))));
+		assertEquals(Set.of("L1"), ids(adapter, leadQuery(cond(
+				"{'operator':'logic','and':[{'field':'notes','operator':'like','value':'%long_alpha%'}]}"))));
+		assertEquals(Set.of("L2", "L3"), ids(adapter, leadQuery(cond(
+				"{'operator':'logic','and':[{'field':'notes','operator':'not like','value':'%long_alpha%'}]}"))));
+		assertEquals(Set.of("L1"), ids(adapter, leadQuery(cond(
+				"{'operator':'logic','and':[{'field':'notes','operator':'like','value':'%50\\\\%_detail%','escape':'\\\\'}]}"))));
 
 		for (String unrenderable : List.of(
 				"{'operator':'logic','not':[{'field':'region','operator':'=','value':'华东'},"
@@ -90,6 +113,66 @@ class DmAdapterConditionTest {
 						+ "{'field':'region','operator':'regexp','value':'.*'}]}")) {
 			assertThrows(DslContractViolationException.class, () -> ids(adapter, leadQuery(cond(unrenderable))),
 					unrenderable);
+		}
+	}
+
+	@Test
+	void textConditionFindsRecordsBeyondFirstPageAcrossVarcharAndText() throws Exception {
+		DataAdapterConnection connection = new DataAdapterConnection();
+		connection.put("url", "jdbc:h2:mem:dm_page" + System.nanoTime() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
+		try (Connection c = DriverManager.getConnection(connection.get("url"))) {
+			c.createStatement().execute("CREATE TABLE lead (\"id\" VARCHAR(20), \"region\" VARCHAR(40), "
+					+ "\"owner\" VARCHAR(20), \"supporters\" VARCHAR(40), \"notes\" CLOB, \"amount\" INT)");
+			for (int i = 1; i <= 25; i++) {
+				String id = String.format("L%02d", i);
+				String region = i == 22 ? "target_region" : "region_" + i;
+				String notes = i == 24 ? "deep_clob_needle" : "notes_" + i;
+				c.createStatement().execute("INSERT INTO lead VALUES ('" + id + "', '" + region
+						+ "', 'owner_" + i + "', 'sup_" + i + "', '" + notes + "', " + i + ")");
+			}
+		}
+		DataAdapter adapter = new DmAdapter(connection,
+				Map.of("classDef", List.of(LEAD_CLASS), "relationship_rule", Map.of()));
+		JSONObject sort = JSONObject.of("fields",
+				JSONArray.of(JSONObject.of("variable", "l", "field", "id", "order", "asc")));
+		JSONObject page1 = JSONObject.of("offset", 0, "count", 5);
+
+		assertEquals(Set.of("L22"), ids(adapter, leadQueryWithConditions(
+				JSONObject.of("text", JSONObject.of("fields", JSONArray.of("region", "notes"),
+						"query", "target_region", "operator", "match", "boost", 1.0)),
+				sort, page1)));
+		assertEquals(Set.of("L24"), ids(adapter, leadQueryWithConditions(
+				JSONObject.of("text", JSONObject.of("fields", JSONArray.of("region", "notes"),
+						"query", "deep_clob_needle", "operator", "match", "boost", 1.0)),
+				sort, page1)));
+		assertEquals(Set.of(), ids(adapter, leadQueryWithConditions(
+				JSONObject.of("text", JSONObject.of("fields", JSONArray.of("notes"),
+						"query", "target_region", "operator", "match", "boost", 1.0)),
+				sort, page1)));
+	}
+
+	@Test
+	void timeseriesAndUnsupportedTextOptionsAreRejected() throws Exception {
+		DataAdapter adapter = leads();
+		DslContractViolationException tsErr = assertThrows(DslContractViolationException.class,
+				() -> ids(adapter, leadQueryWithConditions(
+						JSONObject.of("timeseries", JSONObject.of("properties", JSONObject.of("and",
+								JSONArray.of(JSONObject.of("field", "m"))))),
+						null, null)));
+		assertEquals(DslContractViolationException.Code.UNSUPPORTED_CONSTRUCT,
+				tsErr.getViolations().getFirst().getCode());
+
+		for (JSONObject badText : List.of(
+				JSONObject.of("fields", JSONArray.of("region"), "query", "华东", "operator", "phrase"),
+				JSONObject.of("fields", JSONArray.of("region"), "query", "华东", "operator", "fuzzy"),
+				JSONObject.of("fields", JSONArray.of("region"), "query", "华东", "boost", 2.0),
+				JSONObject.of("fields", JSONArray.of("region"), "query", "华东", "slop", 1),
+				JSONObject.of("fields", new JSONArray(), "query", "华东"))) {
+			DslContractViolationException err = assertThrows(DslContractViolationException.class,
+					() -> ids(adapter, leadQueryWithConditions(JSONObject.of("text", badText), null, null)),
+					badText.toJSONString());
+			assertEquals(DslContractViolationException.Code.UNSUPPORTED_CONSTRUCT,
+					err.getViolations().getFirst().getCode());
 		}
 	}
 
