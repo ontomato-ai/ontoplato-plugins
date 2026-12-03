@@ -417,7 +417,7 @@ class WeComIdentityPluginTest {
                 return json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"access_token\":\"tok-sub\",\"expires_in\":7200}");
             }
             if ("/cgi-bin/agent/get".equals(path)) {
-                return json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10,20]},\"allow_tags\":{\"tagid\":[]}}");
+                return json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10,20]},\"allow_tags\":{\"tagid\":[]}}");
             }
             if ("/cgi-bin/department/list".equals(path)) {
                 // App visible range contains two sub-departments whose parent (id=1) is NOT visible.
@@ -473,7 +473,7 @@ class WeComIdentityPluginTest {
                 return json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"access_token\":\"tok-dup\",\"expires_in\":7200}");
             }
             if ("/cgi-bin/agent/get".equals(path)) {
-                return json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[20,30]},\"allow_tags\":{\"tagid\":[]}}");
+                return json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[20,30]},\"allow_tags\":{\"tagid\":[]}}");
             }
             if ("/cgi-bin/department/list".equals(path)) {
                 return json(200, """
@@ -508,7 +508,7 @@ class WeComIdentityPluginTest {
                 return json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"access_token\":\"tok-empty\",\"expires_in\":7200}");
             }
             if ("/cgi-bin/agent/get".equals(path)) {
-                return json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[]},\"allow_tags\":{\"tagid\":[]}}");
+                return json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[]},\"allow_tags\":{\"tagid\":[]}}");
             }
             if ("/cgi-bin/department/list".equals(path)) {
                 return json(200, "{\"errcode\":0,\"department\":[]}");
@@ -536,7 +536,7 @@ class WeComIdentityPluginTest {
                 return json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"access_token\":\"tok-inc\",\"expires_in\":7200}");
             }
             if ("/cgi-bin/agent/get".equals(path)) {
-                return json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[1]},\"allow_tags\":{\"tagid\":[]}}");
+                return json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[1]},\"allow_tags\":{\"tagid\":[]}}");
             }
             if ("/cgi-bin/department/list".equals(path)) {
                 return json(200, """
@@ -584,6 +584,7 @@ class WeComIdentityPluginTest {
                 case "/cgi-bin/agent/get" -> json(200, """
                         {
                           "errcode": 0,
+                          "agentid": 1000002,
                           "allow_userinfos": {"user": [{"userid": "Bob"}]},
                           "allow_partys": {"partyid": [10]},
                           "allow_tags": {"tagid": []}
@@ -618,6 +619,7 @@ class WeComIdentityPluginTest {
                 case "/cgi-bin/agent/get" -> json(200, """
                         {
                           "errcode": 0,
+                          "agentid": 1000002,
                           "allow_userinfos": {"user": []},
                           "allow_partys": {"partyid": [10]},
                           "allow_tags": {"tagid": [5]}
@@ -651,6 +653,7 @@ class WeComIdentityPluginTest {
                 case "/cgi-bin/agent/get" -> json(200, """
                         {
                           "errcode": 0,
+                          "agentid": 1000002,
                           "allow_userinfos": {"user": [{"userid": "ALICE"}, {"userid": "DisabledOut"}]},
                           "allow_partys": {"partyid": [10]},
                           "allow_tags": {"tagid": []}
@@ -686,7 +689,7 @@ class WeComIdentityPluginTest {
                 case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-case\",\"expires_in\":7200}");
                 case "/cgi-bin/auth/getuserinfo" -> json(200, "{\"errcode\":0,\"userid\":\"Alice\"}");
                 case "/cgi-bin/user/get" -> json(200, "{\"errcode\":0,\"userid\":\"Alice\",\"name\":\"爱丽丝\",\"status\":1,\"department\":[10]}");
-                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
                 case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1,\"order\":1}]}");
                 case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"爱丽丝\",\"department\":[10],\"status\":1}]}");
                 default -> json(404, "{}");
@@ -710,60 +713,135 @@ class WeComIdentityPluginTest {
     @Test
     void rejectsMalformedExternalPayloadsMissingRequiredProtocolFields() throws Exception {
         // 1. Missing errcode on auth/getuserinfo
-        assertMalformedLoginResponse("{\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":[1]}");
+        assertMalformedLoginResponse("{\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":[1]}", "'errcode'");
         // 2. Missing status on user/get
-        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"department\":[1]}");
+        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"department\":[1]}", "'status'");
         // 3. Unexpected status value on user/get
-        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":99,\"department\":[1]}");
-        // 4. Missing department array on user/get
-        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1}");
+        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":99,\"department\":[1]}", "unexpected user status");
+        // 4. Missing, non-array, or non-positive department field on user/get must fail fast
+        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1}", "'department'");
+        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":\"1\"}", "'department'");
+        assertMalformedLoginResponse("{\"errcode\":0,\"userid\":\"alice\"}", "{\"errcode\":0,\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":[0]}", "department");
 
-        // 5. Missing parentid in department/list must fail fast instead of defaulting to enterprise root 0.
-        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
-            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad1\",\"expires_in\":7200}");
-            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
-            case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\"}]}");
-            default -> json(404, "{}");
-        })) {
-            var plugin = new WeComIdentityPlugin();
-            try (var instance = plugin.create(Map.of(
-                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
-                assertThrows(IOException.class, () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+        // 5. Missing parentid or missing department array in department/list must fail fast instead of defaulting.
+        for (Map.Entry<String, String> testCase : List.of(
+                Map.entry("{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\"}]}", "'parentid'"),
+                Map.entry("{\"errcode\":0,\"errmsg\":\"ok\"}", "'department'"))) {
+            AtomicInteger unexpectedCalls = new AtomicInteger();
+            try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad1\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]}}");
+                case "/cgi-bin/department/list" -> json(200, testCase.getKey());
+                default -> {
+                    unexpectedCalls.incrementAndGet();
+                    yield json(404, "{}");
+                }
+            })) {
+                var plugin = new WeComIdentityPlugin();
+                try (var instance = plugin.create(Map.of(
+                        "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                    IOException ex = assertThrows(IOException.class,
+                            () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                    assertEquals(0, unexpectedCalls.get());
+                    assertTrue(ex.getMessage().contains(testCase.getValue()), ex.getMessage());
+                }
             }
         }
 
-        // 6. Malformed non-array department field in user/list must fail fast instead of falling back.
-        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
-            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad2\",\"expires_in\":7200}");
-            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
-            case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
-            case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":\"10\"}]}");
-            default -> json(404, "{}");
-        })) {
-            var plugin = new WeComIdentityPlugin();
-            try (var instance = plugin.create(Map.of(
-                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
-                assertThrows(IOException.class, () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+        // 6. Missing/malformed department or missing userlist in user/list must fail fast instead of falling back.
+        for (Map.Entry<String, String> testCase : List.of(
+                Map.entry("{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"A\",\"status\":1}]}", "'department'"),
+                Map.entry("{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"A\",\"status\":1,\"department\":\"10\"}]}", "'department'"),
+                Map.entry("{\"errcode\":0,\"errmsg\":\"ok\"}", "'userlist'"))) {
+            AtomicInteger unexpectedCalls = new AtomicInteger();
+            try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad2\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]}}");
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, testCase.getKey());
+                default -> {
+                    unexpectedCalls.incrementAndGet();
+                    yield json(404, "{}");
+                }
+            })) {
+                var plugin = new WeComIdentityPlugin();
+                try (var instance = plugin.create(Map.of(
+                        "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                    IOException ex = assertThrows(IOException.class,
+                            () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                    assertEquals(0, unexpectedCalls.get());
+                    assertTrue(ex.getMessage().contains(testCase.getValue()), ex.getMessage());
+                }
             }
         }
 
-        // 7. Missing scope objects in agent/get must fail fast as unverifiable visible range.
-        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
-            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad3\",\"expires_in\":7200}");
-            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_partys\":{\"partyid\":[10]}}");
-            default -> json(404, "{}");
-        })) {
-            var plugin = new WeComIdentityPlugin();
-            try (var instance = plugin.create(Map.of(
-                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
-                assertThrows(IOException.class, () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+        // 7. Missing/mismatched/invalid agentid or malformed optional scope fields in agent/get must fail fast
+        //    before any subsequent API call is issued.
+        for (Map.Entry<String, String> testCase : List.of(
+                Map.entry("{\"errcode\":0}", "'agentid'"),
+                Map.entry("{\"errcode\":0,\"allow_partys\":{\"partyid\":[10]}}", "'agentid'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000099,\"allow_partys\":{\"partyid\":[10]}}", "does not match"),
+                Map.entry("{\"errcode\":0,\"agentid\":\"1000002\"}", "'agentid'"),
+                Map.entry("{\"errcode\":0,\"agentid\":0}", "'agentid'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":[]}", "'allow_userinfos'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":\"10\"}", "'allow_partys'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000002,\"allow_tags\":123}", "'allow_tags'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000002,\"allow_tags\":{\"tagid\":\"5\"}}", "'tagid'"),
+                Map.entry("{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[0]}}", "allow_partys.partyid"))) {
+            AtomicInteger subsequentCalls = new AtomicInteger();
+            try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad3\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, testCase.getKey());
+                default -> {
+                    subsequentCalls.incrementAndGet();
+                    yield json(404, "{}");
+                }
+            })) {
+                var plugin = new WeComIdentityPlugin();
+                try (var instance = plugin.create(Map.of(
+                        "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                    IOException ex = assertThrows(IOException.class,
+                            () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                    assertEquals(0, subsequentCalls.get(), "Malformed agent/get should abort before follow-up calls");
+                    assertTrue(ex.getMessage().contains(testCase.getValue()), ex.getMessage());
+                }
+            }
+        }
+
+        // 7b. tag/get missing both userlist and partylist, or returning non-array fields, must fail fast.
+        for (Map.Entry<String, String> testCase : List.of(
+                Map.entry("{\"errcode\":0}", "missing both 'userlist' and 'partylist'"),
+                Map.entry("{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"EmptyTag\"}", "missing both 'userlist' and 'partylist'"),
+                Map.entry("{\"errcode\":0,\"userlist\":null,\"partylist\":null}", "missing both 'userlist' and 'partylist'"),
+                Map.entry("{\"errcode\":0,\"userlist\":{},\"partylist\":[]}", "'userlist'"),
+                Map.entry("{\"errcode\":0,\"userlist\":[],\"partylist\":\"10\"}", "'partylist'"))) {
+            AtomicInteger unexpectedCalls = new AtomicInteger();
+            try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad3b\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[5]}}");
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[]}");
+                case "/cgi-bin/tag/get" -> json(200, testCase.getKey());
+                default -> {
+                    unexpectedCalls.incrementAndGet();
+                    yield json(404, "{}");
+                }
+            })) {
+                var plugin = new WeComIdentityPlugin();
+                try (var instance = plugin.create(Map.of(
+                        "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                    IOException ex = assertThrows(IOException.class,
+                            () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                    assertEquals(0, unexpectedCalls.get());
+                    assertTrue(ex.getMessage().contains(testCase.getValue()), ex.getMessage());
+                }
             }
         }
 
         // 8. agent/get allow_partys referencing a department missing from department/list must fail fast.
         try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
             case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad4\",\"expires_in\":7200}");
-            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10,99]},\"allow_tags\":{\"tagid\":[]}}");
+            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[]},\"allow_partys\":{\"partyid\":[10,99]},\"allow_tags\":{\"tagid\":[]}}");
             case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
             default -> json(404, "{}");
         })) {
@@ -778,7 +856,7 @@ class WeComIdentityPluginTest {
         for (int errCode : List.of(60011, 60111)) {
             try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
                 case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-bad5\",\"expires_in\":7200}");
-                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"allow_userinfos\":{\"user\":[{\"userid\":\"ghost\"}]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[{\"userid\":\"ghost\"}]},\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[]}}");
                 case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
                 case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[]}");
                 case "/cgi-bin/user/get" -> json(200, "{\"errcode\":" + errCode + "}");
@@ -795,19 +873,258 @@ class WeComIdentityPluginTest {
         }
     }
 
-    private void assertMalformedLoginResponse(String authInfoJson, String userGetJson) throws Exception {
+    @Test
+    void readDirectoryAcceptsOmittedNullAndEmptyOptionalFieldsInAgentAndTagResponses() throws Exception {
+        // 1. agent/get responses with matching agentid and unconfigured scope objects omitted, null, or empty {}.
+        record AgentScopeCase(String agentJson, int expectedTagCalls) {}
+        List<AgentScopeCase> validAgentCases = List.of(
+                // [Observed live WeCom payload] No tags configured: allow_tags is omitted entirely.
+                new AgentScopeCase("""
+                        {
+                          "errcode": 0,
+                          "errmsg": "ok",
+                          "agentid": 1000002,
+                          "name": "OntoPlato",
+                          "allow_userinfos": {"user": []},
+                          "allow_partys": {"partyid": [10]},
+                          "close": 0
+                        }
+                        """, 0),
+                // [Synthetic boundary] Department-only scope: allow_userinfos and allow_tags both omitted.
+                new AgentScopeCase(
+                        "{\"errcode\":0,\"errmsg\":\"ok\",\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]}}", 0),
+                // [Synthetic boundary] Explicit null and empty object {} for unconfigured scope entries.
+                new AgentScopeCase(
+                        "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":null,\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{}}", 0),
+                // [Synthetic boundary] User-only scope: allow_partys and allow_tags omitted.
+                new AgentScopeCase(
+                        "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[{\"userid\":\"alice\"}]}}", 0),
+                // [Synthetic boundary] Tag-only scope: allow_userinfos and allow_partys omitted; tag/get must be invoked.
+                new AgentScopeCase(
+                        "{\"errcode\":0,\"agentid\":1000002,\"allow_tags\":{\"tagid\":[5]}}", 1),
+                // [Synthetic boundary] All three scope objects omitted with matching agentid.
+                new AgentScopeCase(
+                        "{\"errcode\":0,\"errmsg\":\"ok\",\"agentid\":1000002}", 0)
+        );
+        for (AgentScopeCase testCase : validAgentCases) {
+            AtomicInteger tagGetCalls = new AtomicInteger();
+            try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-opt\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, testCase.agentJson());
+                case "/cgi-bin/tag/get" -> {
+                    tagGetCalls.incrementAndGet();
+                    yield json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"R&D\",\"partylist\":[10]}");
+                }
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"爱丽丝\",\"status\":1,\"department\":[10]}]}");
+                default -> json(404, "{}");
+            })) {
+                var plugin = new WeComIdentityPlugin();
+                try (var instance = plugin.create(Map.of(
+                        "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                    var dom = instance.directory().orElseThrow().readDirectory(Set.of("dom-a")).domains().getFirst();
+                    assertEquals(testCase.expectedTagCalls(), tagGetCalls.get());
+                    assertEquals(List.of(List.of("研发部")),
+                            dom.organizations().stream().map(DirectorySnapshot.SnapshotOrganization::path).toList());
+                    assertEquals(1, dom.members().size());
+                    assertEquals("alice", dom.members().getFirst().loginCode());
+                }
+            }
+        }
+
+        // 2a. [Synthetic boundary] tag/get omitting partylist: verify userlist is actually read and verified via user/get.
+        AtomicInteger tagUsersCalls = new AtomicInteger();
+        AtomicInteger tagUserGetCalls = new AtomicInteger();
+        try (var server = MockWeComServer.start(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            Map<String, String> q = parseQuery(exchange.getRequestURI().getRawQuery());
+            return switch (path) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-tag-u\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[5]}}");
+                case "/cgi-bin/tag/get" -> {
+                    tagUsersCalls.incrementAndGet();
+                    yield json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"UsersOnly\",\"userlist\":[{\"userid\":\"TagMember\"}]}");
+                }
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[]}");
+                case "/cgi-bin/user/get" -> {
+                    tagUserGetCalls.incrementAndGet();
+                    yield "TagMember".equals(q.get("userid"))
+                            ? json(200, "{\"errcode\":0,\"userid\":\"TagMember\",\"name\":\"标签成员\",\"status\":1,\"department\":[10]}")
+                            : json(200, "{\"errcode\":60111}");
+                }
+                default -> json(404, "{}");
+            };
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                var dom = instance.directory().orElseThrow().readDirectory(Set.of("dom-a")).domains().getFirst();
+                assertEquals(1, tagUsersCalls.get());
+                assertEquals(1, tagUserGetCalls.get());
+                assertEquals(1, dom.members().size());
+                assertEquals("tagmember", dom.members().getFirst().loginCode());
+                assertEquals(List.of(List.of("研发部")), dom.members().getFirst().orgPaths());
+            }
+        }
+
+        // 2b. [Synthetic boundary] tag/get omitting userlist: verify partylist is actually read and validated against department/list.
+        AtomicInteger tagPartiesOkCalls = new AtomicInteger();
+        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-tag-p1\",\"expires_in\":7200}");
+            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_tags\":{\"tagid\":[5]}}");
+            case "/cgi-bin/tag/get" -> {
+                tagPartiesOkCalls.incrementAndGet();
+                yield json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"PartiesOnly\",\"partylist\":[10]}");
+            }
+            case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+            case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"爱丽丝\",\"status\":1,\"department\":[10]}]}");
+            default -> json(404, "{}");
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                var dom = instance.directory().orElseThrow().readDirectory(Set.of("dom-a")).domains().getFirst();
+                assertEquals(1, tagPartiesOkCalls.get());
+                assertEquals(1, dom.members().size());
+                assertEquals("alice", dom.members().getFirst().loginCode());
+            }
+        }
+
+        AtomicInteger tagPartiesMissingDeptCalls = new AtomicInteger();
+        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-tag-p2\",\"expires_in\":7200}");
+            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_tags\":{\"tagid\":[5]}}");
+            case "/cgi-bin/tag/get" -> {
+                tagPartiesMissingDeptCalls.incrementAndGet();
+                yield json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"MissingDept\",\"partylist\":[99]}");
+            }
+            case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+            case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[]}");
+            default -> json(404, "{}");
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                assertThrows(IllegalStateException.class,
+                        () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                assertEquals(1, tagPartiesMissingDeptCalls.get());
+            }
+        }
+
+        // 2c. [Synthetic boundary] tag/get with explicit empty arrays [] is valid for an empty tag.
+        AtomicInteger emptyTagCalls = new AtomicInteger();
+        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-tag-e\",\"expires_in\":7200}");
+            case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_partys\":{\"partyid\":[10]},\"allow_tags\":{\"tagid\":[5]}}");
+            case "/cgi-bin/tag/get" -> {
+                emptyTagCalls.incrementAndGet();
+                yield json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"tagname\":\"EmptyTag\",\"userlist\":[],\"partylist\":[]}");
+            }
+            case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+            case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"name\":\"爱丽丝\",\"status\":1,\"department\":[10]}]}");
+            default -> json(404, "{}");
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                var dom = instance.directory().orElseThrow().readDirectory(Set.of("dom-a")).domains().getFirst();
+                assertEquals(1, emptyTagCalls.get());
+                assertEquals(1, dom.members().size());
+                assertEquals("alice", dom.members().getFirst().loginCode());
+            }
+        }
+    }
+
+    @Test
+    void handlesEmptyUserDepartmentArrayAcrossLoginAndDirectory() throws Exception {
+        // 1. SSO login succeeds when user/get returns an explicit empty department array [] (all member departments filtered).
+        URI callback = URI.create("https://platform.example.com/api/data-query/sso/identity-plugins/wecom/callback");
+        try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
+            case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-solo\",\"expires_in\":7200}");
+            case "/cgi-bin/auth/getuserinfo" -> json(200, "{\"errcode\":0,\"userid\":\"SoloUser\"}");
+            case "/cgi-bin/user/get" -> json(200, "{\"errcode\":0,\"errmsg\":\"ok\",\"userid\":\"SoloUser\",\"name\":\"独立成员\",\"status\":1,\"department\":[]}");
+            default -> json(404, "{}");
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                var identity = instance.redirect().orElseThrow()
+                        .completeLogin(new CompleteRequest(callback, Map.of("code", List.of("c1")), Map.of()))
+                        .orElseThrow().identity();
+                assertEquals("solouser", identity.loginCode());
+            }
+        }
+
+        // 2. Directory sync skips an inactive allow_userinfos member whose user/get returns department: [].
+        try (var server = MockWeComServer.start(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            Map<String, String> q = parseQuery(exchange.getRequestURI().getRawQuery());
+            return switch (path) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-uopt\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[{\"userid\":\"DisabledNoDept\"}]},\"allow_partys\":{\"partyid\":[10]}}");
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[{\"userid\":\"alice\",\"status\":1,\"department\":[10]}]}");
+                case "/cgi-bin/user/get" -> "DisabledNoDept".equals(q.get("userid"))
+                        ? json(200, "{\"errcode\":0,\"userid\":\"DisabledNoDept\",\"status\":2,\"department\":[]}")
+                        : json(200, "{\"errcode\":60111}");
+                default -> json(404, "{}");
+            };
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                var dom = instance.directory().orElseThrow().readDirectory(Set.of("dom-a")).domains().getFirst();
+                assertEquals(1, dom.members().size());
+                assertEquals("alice", dom.members().getFirst().loginCode());
+                assertEquals(List.of(List.of("研发部")), dom.members().getFirst().orgPaths());
+            }
+        }
+
+        // 3. Directory sync still fails fast with IllegalStateException when an ACTIVE allow_userinfos member has department: [].
+        try (var server = MockWeComServer.start(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            Map<String, String> q = parseQuery(exchange.getRequestURI().getRawQuery());
+            return switch (path) {
+                case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-uact\",\"expires_in\":7200}");
+                case "/cgi-bin/agent/get" -> json(200, "{\"errcode\":0,\"agentid\":1000002,\"allow_userinfos\":{\"user\":[{\"userid\":\"ActiveNoDept\"}]},\"allow_partys\":{\"partyid\":[10]}}");
+                case "/cgi-bin/department/list" -> json(200, "{\"errcode\":0,\"department\":[{\"id\":10,\"name\":\"研发部\",\"parentid\":1}]}");
+                case "/cgi-bin/user/list" -> json(200, "{\"errcode\":0,\"userlist\":[]}");
+                case "/cgi-bin/user/get" -> "ActiveNoDept".equals(q.get("userid"))
+                        ? json(200, "{\"errcode\":0,\"userid\":\"ActiveNoDept\",\"name\":\"无可见部门\",\"status\":1,\"department\":[]}")
+                        : json(200, "{\"errcode\":60111}");
+                default -> json(404, "{}");
+            };
+        })) {
+            var plugin = new WeComIdentityPlugin();
+            try (var instance = plugin.create(Map.of(
+                    "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
+                IllegalStateException error = assertThrows(IllegalStateException.class,
+                        () -> instance.directory().orElseThrow().readDirectory(Set.of("dom-a")));
+                assertTrue(error.getMessage().contains("no visible department"));
+            }
+        }
+    }
+
+    private void assertMalformedLoginResponse(String authInfoJson, String userGetJson, String expectedMessageFragment) throws Exception {
+        AtomicInteger unexpectedCalls = new AtomicInteger();
         try (var server = MockWeComServer.start(exchange -> switch (exchange.getRequestURI().getPath()) {
             case "/cgi-bin/gettoken" -> json(200, "{\"errcode\":0,\"access_token\":\"tok-mal\",\"expires_in\":7200}");
             case "/cgi-bin/auth/getuserinfo" -> json(200, authInfoJson);
             case "/cgi-bin/user/get" -> json(200, userGetJson);
-            default -> json(404, "{}");
+            default -> {
+                unexpectedCalls.incrementAndGet();
+                yield json(404, "{}");
+            }
         })) {
             var plugin = new WeComIdentityPlugin();
             URI callback = URI.create("https://platform.example.com/api/data-query/sso/identity-plugins/wecom/callback");
             try (var instance = plugin.create(Map.of(
                     "corpId", "ww123", "agentId", 1000002, "secret", "s", "apiBaseUrl", server.baseUrl()), FIXED_CLOCK)) {
-                assertThrows(IOException.class, () -> instance.redirect().orElseThrow()
+                IOException ex = assertThrows(IOException.class, () -> instance.redirect().orElseThrow()
                         .completeLogin(new CompleteRequest(callback, Map.of("code", List.of("c1")), Map.of())));
+                assertEquals(0, unexpectedCalls.get());
+                assertTrue(ex.getMessage().contains(expectedMessageFragment), ex.getMessage());
             }
         }
     }
