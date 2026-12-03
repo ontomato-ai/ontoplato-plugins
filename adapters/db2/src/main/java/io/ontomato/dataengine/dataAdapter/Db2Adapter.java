@@ -155,13 +155,13 @@ public class Db2Adapter implements DataAdapter {
 												+ " TIMESTAMP('1970-01-01', '00:00:00') + " + cond.getLong("value") + " SECONDS";
 									}
 								} else if ("like".equals(cond.getString("operator")) && LikePattern.escaped(cond)) {
-									if ("varchar".equals(type)) {
+									if ("varchar".equals(type) || "text".equals(type)) {
 										String pattern = LikePattern.of(cond, true).sql("").replace("'", "''");
 										sqlCond = "\"" + alias + "\".\"" + attr + "\" like '" + pattern + "' escape '!'";
 									}
 								} else if ("like".equals(cond.getString("operator"))
 										|| "not like".equals(cond.getString("operator"))) {
-									if ("varchar".equals(type)) {
+									if ("varchar".equals(type) || "text".equals(type)) {
 										String value = cond.getString("value").replace("'", "''").trim();
 										if (!value.startsWith("%") && !value.endsWith("%")) {
 											value = "%" + value + "%";
