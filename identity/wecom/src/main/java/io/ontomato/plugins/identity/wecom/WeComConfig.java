@@ -129,7 +129,7 @@ record WeComConfig(
         try {
             uri = URI.create(value);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("WeCom setting '" + key + "' must be a valid https URL", e);
+            throw new IllegalArgumentException("WeCom setting '" + key + "' must be a valid https URL");
         }
         String scheme = uri.getScheme();
         String host = uri.getHost();
