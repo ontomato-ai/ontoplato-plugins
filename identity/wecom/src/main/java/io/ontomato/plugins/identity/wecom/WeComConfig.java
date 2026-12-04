@@ -98,7 +98,14 @@ record WeComConfig(
         if (raw instanceof String text) {
             String trimmed = text.trim();
             if (trimmed.matches("^[1-9][0-9]*$")) {
-                return trimmed;
+                try {
+                    long id = Long.parseLong(trimmed);
+                    if (id > 0) {
+                        return Long.toString(id);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Fall through to validation error.
+                }
             }
         }
         throw new IllegalArgumentException("WeCom setting 'agentId' must be a positive integer");

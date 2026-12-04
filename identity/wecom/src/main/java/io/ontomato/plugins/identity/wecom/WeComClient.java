@@ -7,6 +7,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,8 +33,12 @@ final class WeComClient implements AutoCloseable {
     private static final int ERRCODE_INVALID_TOKEN = 40014;
     private static final int ERRCODE_EXPIRED_TOKEN = 42001;
     private static final int ERRCODE_INVALID_CODE = 40029;
-    private static final int ERRCODE_NO_PRIVILEGE = 60011;
-    private static final int ERRCODE_USER_NOT_FOUND = 60111;
+    static final int ERRCODE_INVALID_TAG_ID = 40068;
+    static final int ERRCODE_INVALID_TAG_MEMBER = 40070;
+    static final int ERRCODE_DEPARTMENT_NOT_FOUND = 60003;
+    static final int ERRCODE_NO_PRIVILEGE = 60011;
+    static final int ERRCODE_USER_NOT_FOUND = 60111;
+    private static final int MAX_TARGET_ID_CODE_POINTS = 64;
 
     private static final int STATUS_ACTIVE = 1;
     private static final int STATUS_DISABLED = 2;
@@ -62,6 +67,20 @@ final class WeComClient implements AutoCloseable {
 
         int errCode() {
             return errCode;
+        }
+
+        boolean isMemberScopeError() {
+            return errCode == ERRCODE_NO_PRIVILEGE || errCode == ERRCODE_USER_NOT_FOUND;
+        }
+
+        boolean isTagScopeError() {
+            return errCode == ERRCODE_INVALID_TAG_ID
+                    || errCode == ERRCODE_INVALID_TAG_MEMBER
+                    || errCode == ERRCODE_NO_PRIVILEGE;
+        }
+
+        boolean isDepartmentScopeError() {
+            return errCode == ERRCODE_DEPARTMENT_NOT_FOUND || errCode == ERRCODE_NO_PRIVILEGE;
         }
     }
 
@@ -113,53 +132,57 @@ final class WeComClient implements AutoCloseable {
 
     /** Reads an explicitly authorized member during directory verification; any non-zero errcode (including 60011/60111) fails fast. */
     WeComUser requireUser(String userId) throws IOException, InterruptedException {
-        JsonObject body = getWithToken("user/get", "/cgi-bin/user/get",
+        String operation = "user/get (userid=" + safeTargetId(userId) + ")";
+        JsonObject body = getWithToken(operation, "/cgi-bin/user/get",
                 "userid=" + encode(userId));
-        int errCode = requiredIntField(body, "errcode", "user/get");
+        int errCode = requiredIntField(body, "errcode", operation);
         if (errCode != 0) {
-            throw new WeComApiException("user/get", errCode);
+            throw new WeComApiException(operation, errCode);
         }
-        return parseUser(body, "user/get");
+        return parseUser(body, operation);
     }
 
     /** Reads the self-built app's configured visible-range users, departments, and tags via agent/get. */
     WeComAgentScope getAgentVisibleScope(String agentId) throws IOException, InterruptedException {
-        JsonObject body = getWithToken("agent/get", "/cgi-bin/agent/get",
+        String safeAgentId = safeTargetId(agentId);
+        String operation = "agent/get (agentid=" + safeAgentId + ")";
+        JsonObject body = getWithToken(operation, "/cgi-bin/agent/get",
                 "agentid=" + encode(agentId));
-        int errCode = requiredIntField(body, "errcode", "agent/get");
+        int errCode = requiredIntField(body, "errcode", operation);
         if (errCode != 0) {
-            throw new WeComApiException("agent/get", errCode);
+            throw new WeComApiException(operation, errCode);
         }
-        long returnedAgentId = requiredPositiveLongField(body, "agentid", "agent/get");
+        long returnedAgentId = requiredPositiveLongField(body, "agentid", operation);
         if (!Long.toString(returnedAgentId).equals(agentId)) {
-            throw new IOException("WeCom agent/get response 'agentid' does not match requested agent");
+            throw new IOException("WeCom " + operation + " response 'agentid' (" + returnedAgentId
+                    + ") does not match requested agent (" + safeAgentId + ")");
         }
 
         List<String> allowUserIds = new ArrayList<>();
-        JsonObject allowUserInfos = optionalObjectField(body, "allow_userinfos", "agent/get");
-        JsonArray users = allowUserInfos == null ? null : optionalArrayField(allowUserInfos, "user", "agent/get");
+        JsonObject allowUserInfos = optionalObjectField(body, "allow_userinfos", operation);
+        JsonArray users = allowUserInfos == null ? null : optionalArrayField(allowUserInfos, "user", operation);
         if (users != null) {
             for (JsonElement element : users) {
-                JsonObject userObj = requireObject(element, "agent/get allow_userinfos.user item");
-                allowUserIds.add(requiredStringField(userObj, "userid", "agent/get"));
+                JsonObject userObj = requireObject(element, operation + " allow_userinfos.user item");
+                allowUserIds.add(requiredStringField(userObj, "userid", operation));
             }
         }
 
         List<Long> allowPartyIds = new ArrayList<>();
-        JsonObject allowPartys = optionalObjectField(body, "allow_partys", "agent/get");
-        JsonArray partyIds = allowPartys == null ? null : optionalArrayField(allowPartys, "partyid", "agent/get");
+        JsonObject allowPartys = optionalObjectField(body, "allow_partys", operation);
+        JsonArray partyIds = allowPartys == null ? null : optionalArrayField(allowPartys, "partyid", operation);
         if (partyIds != null) {
             for (JsonElement element : partyIds) {
-                allowPartyIds.add(requirePositiveLong(element, "agent/get allow_partys.partyid"));
+                allowPartyIds.add(requirePositiveLong(element, operation + " allow_partys.partyid"));
             }
         }
 
         List<Long> allowTagIds = new ArrayList<>();
-        JsonObject allowTags = optionalObjectField(body, "allow_tags", "agent/get");
-        JsonArray tagIds = allowTags == null ? null : optionalArrayField(allowTags, "tagid", "agent/get");
+        JsonObject allowTags = optionalObjectField(body, "allow_tags", operation);
+        JsonArray tagIds = allowTags == null ? null : optionalArrayField(allowTags, "tagid", operation);
         if (tagIds != null) {
             for (JsonElement element : tagIds) {
-                allowTagIds.add(requirePositiveLong(element, "agent/get allow_tags.tagid"));
+                allowTagIds.add(requirePositiveLong(element, operation + " allow_tags.tagid"));
             }
         }
 
@@ -168,28 +191,30 @@ final class WeComClient implements AutoCloseable {
 
     /** Reads members and departments attached to one visible tag via tag/get. */
     WeComTagMembers getTagMembers(long tagId) throws IOException, InterruptedException {
-        JsonObject body = getWithToken("tag/get", "/cgi-bin/tag/get",
+        String operation = "tag/get (tagid=" + tagId + ")";
+        JsonObject body = getWithToken(operation, "/cgi-bin/tag/get",
                 "tagid=" + tagId);
-        int errCode = requiredIntField(body, "errcode", "tag/get");
+        int errCode = requiredIntField(body, "errcode", operation);
         if (errCode != 0) {
-            throw new WeComApiException("tag/get", errCode);
+            throw new WeComApiException(operation, errCode);
         }
-        JsonArray rawUsers = optionalArrayField(body, "userlist", "tag/get");
-        JsonArray rawParties = optionalArrayField(body, "partylist", "tag/get");
+        JsonArray rawUsers = optionalArrayField(body, "userlist", operation);
+        JsonArray rawParties = optionalArrayField(body, "partylist", operation);
         if (rawUsers == null && rawParties == null) {
-            throw new IOException("WeCom tag/get response is missing both 'userlist' and 'partylist'");
+            throw new IOException("WeCom " + operation
+                    + " response is missing both 'userlist' and 'partylist'");
         }
         List<String> userIds = new ArrayList<>();
         if (rawUsers != null) {
             for (JsonElement element : rawUsers) {
-                JsonObject userObj = requireObject(element, "tag/get userlist item");
-                userIds.add(requiredStringField(userObj, "userid", "tag/get"));
+                JsonObject userObj = requireObject(element, operation + " userlist item");
+                userIds.add(requiredStringField(userObj, "userid", operation));
             }
         }
         List<Long> partyIds = new ArrayList<>();
         if (rawParties != null) {
             for (JsonElement element : rawParties) {
-                partyIds.add(requirePositiveLong(element, "tag/get partylist"));
+                partyIds.add(requirePositiveLong(element, operation + " partylist"));
             }
         }
         return new WeComTagMembers(List.copyOf(userIds), List.copyOf(partyIds));
@@ -207,9 +232,10 @@ final class WeComClient implements AutoCloseable {
         for (JsonElement element : rawList) {
             JsonObject item = requireObject(element, "department/list item");
             long id = requiredPositiveLongField(item, "id", "department/list");
-            String name = requiredStringField(item, "name", "department/list");
-            long parentId = requiredNonNegativeLongField(item, "parentid", "department/list");
-            long order = optionalLongField(item, "order", 0L, "department/list");
+            String itemOp = "department/list (department_id=" + id + ")";
+            String name = requiredStringField(item, "name", itemOp);
+            long parentId = requiredNonNegativeLongField(item, "parentid", itemOp);
+            long order = optionalLongField(item, "order", 0L, itemOp);
             departments.add(new WeComDepartment(id, name, parentId, order));
         }
         return List.copyOf(departments);
@@ -217,16 +243,17 @@ final class WeComClient implements AutoCloseable {
 
     /** Reads direct members of one visible department (current WeCom API requires per-department calls). */
     List<WeComUser> listDepartmentUsers(long departmentId) throws IOException, InterruptedException {
-        JsonObject body = getWithToken("user/list", "/cgi-bin/user/list",
+        String operation = "user/list (department_id=" + departmentId + ")";
+        JsonObject body = getWithToken(operation, "/cgi-bin/user/list",
                 "department_id=" + departmentId);
-        int errCode = requiredIntField(body, "errcode", "user/list");
+        int errCode = requiredIntField(body, "errcode", operation);
         if (errCode != 0) {
-            throw new WeComApiException("user/list", errCode);
+            throw new WeComApiException(operation, errCode);
         }
-        JsonArray rawList = requiredArrayField(body, "userlist", "user/list");
+        JsonArray rawList = requiredArrayField(body, "userlist", operation);
         List<WeComUser> users = new ArrayList<>();
         for (JsonElement element : rawList) {
-            users.add(parseUser(requireObject(element, "user/list item"), "user/list"));
+            users.add(parseUser(requireObject(element, operation + " item"), operation));
         }
         return List.copyOf(users);
     }
@@ -302,7 +329,16 @@ final class WeComClient implements AutoCloseable {
                 .timeout(Duration.ofMillis(config.readTimeoutMs()))
                 .header("Accept", "application/json")
                 .build();
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response;
+        try {
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (HttpTimeoutException e) {
+            throw new IOException("WeCom " + operation + " timed out");
+        } catch (IOException e) {
+            String causeType = e.getClass().getSimpleName();
+            String detail = causeType.isEmpty() ? e.getClass().getName() : causeType;
+            throw new IOException("WeCom " + operation + " request failed (" + detail + ")");
+        }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new IOException("WeCom " + operation + " returned HTTP " + response.statusCode());
         }
@@ -313,24 +349,32 @@ final class WeComClient implements AutoCloseable {
             }
             return parsed.getAsJsonObject();
         } catch (JsonSyntaxException e) {
-            throw new IOException("WeCom " + operation + " returned malformed JSON", e);
+            throw new IOException("WeCom " + operation + " returned malformed JSON");
         }
     }
 
     private static WeComUser parseUser(JsonObject obj, String operation) throws IOException {
         String userId = requiredStringField(obj, "userid", operation);
-        String name = optionalStringField(obj, "name", operation);
-        int status = requiredIntField(obj, "status", operation);
+        String userOp = operation.contains("userid=")
+                ? operation
+                : operation + " (userid=" + safeTargetId(userId) + ")";
+        String name = optionalStringField(obj, "name", userOp);
+        int status = requiredIntField(obj, "status", userOp);
         if (status != STATUS_ACTIVE && status != STATUS_DISABLED
                 && status != STATUS_UNACTIVATED && status != STATUS_DEPARTED) {
-            throw new IOException("WeCom " + operation + " returned unexpected user status: " + status);
+            throw new IOException("WeCom " + userOp + " returned unexpected user status: " + status);
         }
-        JsonArray rawDepts = requiredArrayField(obj, "department", operation);
+        JsonArray rawDepts = requiredArrayField(obj, "department", userOp);
         List<Long> departmentIds = new ArrayList<>(rawDepts.size());
         for (JsonElement element : rawDepts) {
-            departmentIds.add(requirePositiveLong(element, operation + " department"));
+            departmentIds.add(requirePositiveLong(element, userOp + " department"));
         }
         return new WeComUser(userId, name, status, List.copyOf(departmentIds));
+    }
+
+    private static String safeTargetId(String raw) {
+        return WeComIdentityPlugin.truncateByCodePoints(
+                WeComIdentityPlugin.sanitizeInlineToken(raw), MAX_TARGET_ID_CODE_POINTS);
     }
 
     private static JsonObject requireObject(JsonElement element, String context) throws IOException {
