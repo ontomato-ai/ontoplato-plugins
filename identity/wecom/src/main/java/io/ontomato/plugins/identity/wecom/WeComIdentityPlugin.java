@@ -204,7 +204,7 @@ public final class WeComIdentityPlugin implements IdentityPlugin {
             }
 
             // Verify every individually-granted or tag-granted active member is represented under a visible department;
-            // fail fast on any user/get error (including 60011/60111) and collect all visible-range issues in one pass.
+            // collect per-object scope errors (such as user/get 60011/60111) with visible-range issues, and fail fast on other errors.
             List<String> problems = new ArrayList<>();
             verifyExtraAuthorizedScope(agentScope, tree.pathsByDeptId(), membersByLogin, problems);
             if (!problems.isEmpty()) {
