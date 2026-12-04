@@ -33,12 +33,11 @@ final class WeComClient implements AutoCloseable {
     private static final int ERRCODE_INVALID_TOKEN = 40014;
     private static final int ERRCODE_EXPIRED_TOKEN = 42001;
     private static final int ERRCODE_INVALID_CODE = 40029;
-    static final int ERRCODE_INVALID_TAG_ID = 40068;
-    static final int ERRCODE_INVALID_TAG_MEMBER = 40070;
-    static final int ERRCODE_DEPARTMENT_NOT_FOUND = 60003;
-    static final int ERRCODE_NO_PRIVILEGE = 60011;
-    static final int ERRCODE_USER_NOT_FOUND = 60111;
-    private static final int MAX_TARGET_ID_CODE_POINTS = 64;
+    private static final int ERRCODE_INVALID_TAG_ID = 40068;
+    private static final int ERRCODE_INVALID_TAG_MEMBER = 40070;
+    private static final int ERRCODE_DEPARTMENT_NOT_FOUND = 60003;
+    private static final int ERRCODE_NO_PRIVILEGE = 60011;
+    private static final int ERRCODE_USER_NOT_FOUND = 60111;
 
     private static final int STATUS_ACTIVE = 1;
     private static final int STATUS_DISABLED = 2;
@@ -132,7 +131,7 @@ final class WeComClient implements AutoCloseable {
 
     /** Reads an explicitly authorized member during directory verification; any non-zero errcode (including 60011/60111) fails fast. */
     WeComUser requireUser(String userId) throws IOException, InterruptedException {
-        String operation = "user/get (userid=" + safeTargetId(userId) + ")";
+        String operation = "user/get (userid=" + userId + ")";
         JsonObject body = getWithToken(operation, "/cgi-bin/user/get",
                 "userid=" + encode(userId));
         int errCode = requiredIntField(body, "errcode", operation);
@@ -144,8 +143,7 @@ final class WeComClient implements AutoCloseable {
 
     /** Reads the self-built app's configured visible-range users, departments, and tags via agent/get. */
     WeComAgentScope getAgentVisibleScope(String agentId) throws IOException, InterruptedException {
-        String safeAgentId = safeTargetId(agentId);
-        String operation = "agent/get (agentid=" + safeAgentId + ")";
+        String operation = "agent/get (agentid=" + agentId + ")";
         JsonObject body = getWithToken(operation, "/cgi-bin/agent/get",
                 "agentid=" + encode(agentId));
         int errCode = requiredIntField(body, "errcode", operation);
@@ -155,7 +153,7 @@ final class WeComClient implements AutoCloseable {
         long returnedAgentId = requiredPositiveLongField(body, "agentid", operation);
         if (!Long.toString(returnedAgentId).equals(agentId)) {
             throw new IOException("WeCom " + operation + " response 'agentid' (" + returnedAgentId
-                    + ") does not match requested agent (" + safeAgentId + ")");
+                    + ") does not match requested agent (" + agentId + ")");
         }
 
         List<String> allowUserIds = new ArrayList<>();
@@ -357,7 +355,7 @@ final class WeComClient implements AutoCloseable {
         String userId = requiredStringField(obj, "userid", operation);
         String userOp = operation.contains("userid=")
                 ? operation
-                : operation + " (userid=" + safeTargetId(userId) + ")";
+                : operation + " (userid=" + userId + ")";
         String name = optionalStringField(obj, "name", userOp);
         int status = requiredIntField(obj, "status", userOp);
         if (status != STATUS_ACTIVE && status != STATUS_DISABLED
@@ -370,11 +368,6 @@ final class WeComClient implements AutoCloseable {
             departmentIds.add(requirePositiveLong(element, userOp + " department"));
         }
         return new WeComUser(userId, name, status, List.copyOf(departmentIds));
-    }
-
-    private static String safeTargetId(String raw) {
-        return WeComIdentityPlugin.truncateByCodePoints(
-                WeComIdentityPlugin.sanitizeInlineToken(raw), MAX_TARGET_ID_CODE_POINTS);
     }
 
     private static JsonObject requireObject(JsonElement element, String context) throws IOException {
