@@ -12,9 +12,9 @@ OntoPlato 内置开放数据源适配器，并通过标准 Java SPI（`io.ontoma
 
 | 适配器 | 目标数据库 | 模块路径 | 版本 | 厂商 JDBC 驱动（Maven Central） |
 | --- | --- | --- | --- | --- |
-| `dm` | 达梦（DM） | `adapters/dm` | `1.0.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.0.0` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.0.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | 达梦（DM） | `adapters/dm` | `1.0.1` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.0.1` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.0.1` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
 
 ## 身份认证插件（`identity/`）
 
@@ -23,11 +23,11 @@ OntoPlato 产品本身仅内置本地账号登录，外部身份认证与目录�
 | 插件 | 默认插件 ID | 模块路径 | 版本 | 能力 | 运行时依赖 |
 | --- | --- | --- | --- | --- | --- |
 | `ldap` | `standard-ldap` | `identity/ldap` | `1.0.0` | `password` | 无（仅使用 JDK JNDI） |
-| `wecom` | `wecom` | `identity/wecom` | `1.0.0` | `redirect`、`directory` | `com.google.code.gson:gson:2.11.0`（已打入离线 `.tar.gz`） |
+| `wecom` | `wecom` | `identity/wecom` | `1.0.1` | `redirect`、`directory` | `com.google.code.gson:gson:2.11.0`（已打入离线 `.tar.gz`） |
 
 配置项与 `identity-plugins.yaml` 示例见 [identity/ldap/README.md](identity/ldap/README.md) 与 [identity/wecom/README.zh-CN.md](identity/wecom/README.zh-CN.md)。
 
-> **`wecom` 版本兼容说明：** `wecom` `1.0.0` 要求 OntoPlato 的 `IdentityPlugin.BeginRequest` 包含 `userAgent()`（已在 `OntoPlato` `develop` 及之后切出的发行版中提供；在此之前的旧 `api1` 构建不兼容）。在该改动合入 `OntoPlato` `main` 之前，请使用 `--product-ref develop` 本地构建，并仅在 `main` 已包含该改动后再打 `wecom-v*` 发布标签。
+> **`wecom` 版本兼容说明：** `wecom` `1.0.1` 要求 OntoPlato 的 `IdentityPlugin.BeginRequest` 包含 `userAgent()`（已在 `OntoPlato` `develop` 及之后切出的发行版中提供；在此之前的旧 `api1` 构建不兼容）。在该改动合入 `OntoPlato` `main` 之前，请使用 `--product-ref develop` 本地构建，并仅在 `main` 已包含该改动后再打 `wecom-v*` 发布标签。
 
 每款插件在各自模块的 `pom.xml` 中独立维护 `<version>`。
 
@@ -74,7 +74,7 @@ bash scripts/build-plugin.sh all --product-ref main --test-only
 
 ```bash
 mkdir -p <部署目录>/backend_data/adapters
-tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.0-api1.tar.gz -C <部署目录>/backend_data/adapters/
+tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.1-api1.tar.gz -C <部署目录>/backend_data/adapters/
 cd <部署目录> && docker compose restart data-engine
 ```
 
@@ -94,7 +94,7 @@ cd <部署目录> && docker compose restart data-engine
 mkdir -p <部署目录>/backend_data/identity-plugins
 tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
 # 或企业微信插件：
-tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
+tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.1-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
 ```
 
 2. 在 `<部署目录>/backend_data/identity-plugins.yaml` 中登记插件与现场 `settings`（详见 [identity/ldap/README.md](identity/ldap/README.md) 或 [identity/wecom/README.zh-CN.md](identity/wecom/README.zh-CN.md)），将凭据写入 `<部署目录>/.env`，并确认 `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml`。
@@ -112,7 +112,7 @@ tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <部署�
 
 ```bash
 # 数据适配器
-unzip -p ontoplato-adapter-dm-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
+unzip -p ontoplato-adapter-dm-1.0.1-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
 
 # 身份插件
 unzip -p ontoplato-identity-ldap-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Identity-Api-Version|Implementation-Version'
@@ -129,7 +129,7 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 ## 版本管理与 CI / Release
 
 - **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，产品接口一有破坏性改动就能发现。
-- **Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.0` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
+- **Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 
 ## 开源协议
 
