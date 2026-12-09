@@ -54,14 +54,14 @@ Official Java SPI identity plugin (`io.ontomato.dataengine.identity.spi.Identity
 
 > **Always install from the offline `.tar.gz` archive.** Unlike `standard-ldap`, this plugin ships with Gson runtime dependency JARs inside `wecom/`; copying only the bare plugin JAR without its dependency JARs will fail at startup.
 
-1. Build locally or download `ontoplato-identity-wecom-1.0.0-api1.tar.gz` from [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases), then extract it into `<deploy-dir>/backend_data/identity-plugins/`:
+1. Build locally or download `ontoplato-identity-wecom-1.0.1-api1.tar.gz` from [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases), then extract it into `<deploy-dir>/backend_data/identity-plugins/`:
 
    ```bash
    mkdir -p <deploy-dir>/backend_data/identity-plugins
-   tar -xzf ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
+   tar -xzf ontoplato-identity-wecom-1.0.1-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
    ```
 
-   This creates `<deploy-dir>/backend_data/identity-plugins/wecom/` containing `ontoplato-identity-wecom-1.0.0-api1.jar` and its runtime dependency JARs.
+   This creates `<deploy-dir>/backend_data/identity-plugins/wecom/` containing `ontoplato-identity-wecom-1.0.1-api1.jar` and its runtime dependency JARs.
 
 2. Add credentials and public origin to `<deploy-dir>/.env`:
 
@@ -119,7 +119,7 @@ Official Java SPI identity plugin (`io.ontomato.dataengine.identity.spi.Identity
 
 ## Important Operational Notes
 
-- **Platform compatibility**: `wecom` `1.0.0` requires an OntoPlato build whose `IdentityPlugin.BeginRequest` includes `userAgent()` (available on `OntoPlato` `develop` and releases cut after that change; older `api1` builds before `BeginRequest.userAgent()` are not binary-compatible).
+- **Platform compatibility**: `wecom` `1.0.1` requires an OntoPlato build whose `IdentityPlugin.BeginRequest` includes `userAgent()` (available on `OntoPlato` `develop` and releases cut after that change; older `api1` builds before `BeginRequest.userAgent()` are not binary-compatible).
 - **Global account matching & `loginCodeCase`**: WeCom treats `userid` case-insensitively and does not guarantee identical casing across `user/get` and `user/list`, whereas OntoPlato matches `loginCode` **case-sensitively and globally** across local accounts, LDAP, and all identity plugins (`corpId` and `domainHint` do not isolate accounts). Accounts sharing the same `loginCode` across sources must represent the same person. The default `loginCodeCase: lower` canonicalizes both SSO and directory sync to lowercase so both paths always emit the same identity key. If you are binding to pre-existing mixed-case local OntoPlato accounts, either standardize those local `loginCode` values to lowercase or explicitly set `loginCodeCase: preserve` after confirming WeCom returns consistent casing—avoid changing `loginCodeCase` after accounts have already been provisioned.
 - **Duplicate mapped department paths & fail-fast errors**: If two visible WeCom departments map to the same OntoPlato organization path (for example two sibling departments with identical trimmed names, or two same-named departments whose invisible parent departments caused both to be hoisted to the same level), or if an active visible member has no visible department, directory sync fails fast before writing any local changes. Validation errors collect all offending `userid`s, department IDs, or tag IDs (listing up to the first 10 with the remaining count, never including secrets, access tokens, or raw upstream `errmsg`) so administrators can fix every visible-range or department conflict in one pass.
 - **Company root direct members**: When `includeRootDepartment: false` and `rootOrgPath: []`, members assigned directly to WeCom's root department (`parentid=0`) are placed directly in the target OntoPlato domain root organization.

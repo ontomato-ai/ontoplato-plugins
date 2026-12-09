@@ -35,7 +35,7 @@ import io.ontomato.plugins.identity.wecom.WeComClient.WeComUser;
  */
 public final class WeComIdentityPlugin implements IdentityPlugin {
 
-    private static final String FALLBACK_VERSION = "1.0.0";
+    private static final String FALLBACK_VERSION = "1.0.1";
     private static final int MAX_LISTED_ITEMS = 10;
     private static final Comparator<WeComDepartment> DEPT_ORDER = Comparator
             .comparingLong(WeComDepartment::order)

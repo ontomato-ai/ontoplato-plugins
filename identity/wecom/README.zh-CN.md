@@ -54,14 +54,14 @@
 
 > **请务必通过离线 `.tar.gz` 压缩包安装。** 与无外部依赖的 `standard-ldap` 不同，企微插件依赖 Gson 运行时 JAR（已一并打入压缩包的 `wecom/` 目录）；只放单独的插件主 JAR 会因缺少依赖而启动失败。
 
-1. 本地构建或从 [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases) 下载 `ontoplato-identity-wecom-1.0.0-api1.tar.gz`，解压到 `<部署目录>/backend_data/identity-plugins/`：
+1. 本地构建或从 [Releases](https://github.com/ontomato-ai/ontoplato-plugins/releases) 下载 `ontoplato-identity-wecom-1.0.1-api1.tar.gz`，解压到 `<部署目录>/backend_data/identity-plugins/`：
 
    ```bash
    mkdir -p <部署目录>/backend_data/identity-plugins
-   tar -xzf ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
+   tar -xzf ontoplato-identity-wecom-1.0.1-api1.tar.gz -C <部署目录>/backend_data/identity-plugins/
    ```
 
-   解压后得到 `<部署目录>/backend_data/identity-plugins/wecom/`，内含 `ontoplato-identity-wecom-1.0.0-api1.jar` 及运行时依赖 JAR。
+   解压后得到 `<部署目录>/backend_data/identity-plugins/wecom/`，内含 `ontoplato-identity-wecom-1.0.1-api1.jar` 及运行时依赖 JAR。
 
 2. 在 `<部署目录>/.env` 中配置插件清单路径、对外来源与自建应用密钥：
 
@@ -119,7 +119,7 @@
 
 ## 运维注意事项
 
-- **平台版本兼容性**：`wecom` `1.0.0` 要求 OntoPlato 的 `IdentityPlugin.BeginRequest` 包含 `userAgent()`（已在 `OntoPlato` `develop` 及之后切出的发行版中提供；在此之前的旧 `api1` 构建在二进制上不兼容）。
+- **平台版本兼容性**：`wecom` `1.0.1` 要求 OntoPlato 的 `IdentityPlugin.BeginRequest` 包含 `userAgent()`（已在 `OntoPlato` `develop` 及之后切出的发行版中提供；在此之前的旧 `api1` 构建在二进制上不兼容）。
 - **全局账号复用与 `loginCodeCase`**：企业微信内部 `userid` 不区分大小写且不保证 `user/get` 与 `user/list` 返回完全一致的大小写，而 OntoPlato 跨本地账号、LDAP 与全部身份插件按**精确大小写 `loginCode`** 全局匹配同一自然人（`corpId`、`domainHint` 均不会隔离平台账号）。若同时启用多个来源，同名 `loginCode` 必须指向同一人；默认 `loginCodeCase: lower` 会在登录与目录同步两端统一转小写以生成同一身份键。若需对接已存在的混合大小写本地账号，请先将本地 `loginCode` 统一规范为小写，或在确认企微各接口大小写一致后显式配置 `loginCodeCase: preserve`——**已有账号后请勿随意切换该项**。
 - **目标路径重名与可见范围校验失败**：若两个可见部门映射到同一 OntoPlato 目标路径（例如同父下 trim 后重名，或不同不可见父部门下的同名子部门被同时提升到同一层），或存在仅按个人/标签授权且无可见部门的在职成员，同步会在快照写入前快速失败，本地数据零改动。校验失败报错会一次收齐受影响的成员 `userid`、部门号或标签号（最多列前 10 项并注明剩余数量，绝不拼入密钥、`access_token` 或上游原始 `errmsg`），便于管理员一次性在企微后台修正。
 - **企业根部门直属成员**：当 `includeRootDepartment: false` 且 `rootOrgPath: []` 时，直接挂在企微根部门（`parentid=0`）下的成员会落入 OntoPlato 目标域根组织，并照常纳入缺席撤域判定。

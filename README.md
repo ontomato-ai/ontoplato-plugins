@@ -12,9 +12,9 @@ OntoPlato ships with built-in open-source data adapters and loads additional ada
 
 | Adapter | Database | Module Path | Version | Vendor JDBC Driver (Maven Central) |
 | --- | --- | --- | --- | --- |
-| `dm` | Dameng (DM) | `adapters/dm` | `1.0.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.0.0` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.0.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | Dameng (DM) | `adapters/dm` | `1.0.1` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.0.1` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.0.1` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
 
 ## Identity Plugins (`identity/`)
 
@@ -23,11 +23,11 @@ OntoPlato provides local authentication built-in and loads external authenticati
 | Plugin | Default Plugin ID | Module Path | Version | Capabilities | Runtime Dependencies |
 | --- | --- | --- | --- | --- | --- |
 | `ldap` | `standard-ldap` | `identity/ldap` | `1.0.0` | `password` | None (JDK JNDI) |
-| `wecom` | `wecom` | `identity/wecom` | `1.0.0` | `redirect`, `directory` | `com.google.code.gson:gson:2.11.0` (bundled in offline `.tar.gz`) |
+| `wecom` | `wecom` | `identity/wecom` | `1.0.1` | `redirect`, `directory` | `com.google.code.gson:gson:2.11.0` (bundled in offline `.tar.gz`) |
 
 See [identity/ldap/README.md](identity/ldap/README.md) and [identity/wecom/README.md](identity/wecom/README.md) for settings and `identity-plugins.yaml` examples.
 
-> **Compatibility note for `wecom`:** `wecom` `1.0.0` requires an OntoPlato build whose `IdentityPlugin.BeginRequest` includes `userAgent()` (available on `OntoPlato` `develop` and releases cut after that change; older `api1` builds before `BeginRequest.userAgent()` are not compatible). When building from source before a release lands on `main`, pass `--product-ref develop`.
+> **Compatibility note for `wecom`:** `wecom` `1.0.1` requires an OntoPlato build whose `IdentityPlugin.BeginRequest` includes `userAgent()` (available on `OntoPlato` `develop` and releases cut after that change; older `api1` builds before `BeginRequest.userAgent()` are not compatible). When building from source before a release lands on `main`, pass `--product-ref develop`.
 
 Each plugin maintains its own independent `<version>` in its module `pom.xml`.
 
@@ -74,7 +74,7 @@ Each plugin must live in its own subdirectory under `<deploy-dir>/backend_data/a
 
 ```bash
 mkdir -p <deploy-dir>/backend_data/adapters
-tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/adapters/
+tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.1-api1.tar.gz -C <deploy-dir>/backend_data/adapters/
 cd <deploy-dir> && docker compose restart data-engine
 ```
 
@@ -94,7 +94,7 @@ GitHub Release assets for data adapters contain **only the adapter plugin JAR** 
 mkdir -p <deploy-dir>/backend_data/identity-plugins
 tar -xzf ./dist/identity/ontoplato-identity-ldap-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
 # Or for WeCom:
-tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.0-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
+tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.1-api1.tar.gz -C <deploy-dir>/backend_data/identity-plugins/
 ```
 
 2. Register the plugin in `<deploy-dir>/backend_data/identity-plugins.yaml` (see [identity/ldap/README.md](identity/ldap/README.md) or [identity/wecom/README.md](identity/wecom/README.md)), put credentials in `<deploy-dir>/.env`, and ensure `ONTOMATO_IDENTITY_PLUGINS_CONFIG=/deploy/identity-plugins.yaml` is set.
@@ -112,7 +112,7 @@ Plugins are matched by integer **plugin API version** (`DataAdapterPluginApi.VER
 
 ```bash
 # Data adapter
-unzip -p ontoplato-adapter-dm-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
+unzip -p ontoplato-adapter-dm-1.0.1-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
 
 # Identity plugin
 unzip -p ontoplato-identity-ldap-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Identity-Api-Version|Implementation-Version'
@@ -129,7 +129,7 @@ The integer values must match. If a plugin's required manifest header is missing
 ## Releases and CI
 
 - **CI**: Every push to `main` and every pull request builds and tests all adapters and identity plugins against `ontomato-ai/OntoPlato` `develop`, so breaking changes to either SPI surface early.
-- **Releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.0` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
+- **Releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
 ## License
 
