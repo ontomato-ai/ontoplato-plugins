@@ -562,7 +562,8 @@ public class DmAdapter implements DataAdapter {
 		return objectId;
 	}
 
-	@Override
+	// No @Override: OntoPlato 5.0 replaces this abstract method with DataAdapter#rejectClassName, whose default
+	// identifier rule applies to this adapter. Delete the method once the released product no longer declares it.
 	public void validateClassNameFormat(String className) throws Exception {
 	}
 
