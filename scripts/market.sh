@@ -12,7 +12,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MARKET_ROOT="$REPO_ROOT/market"
 PACKAGES_ROOT="$MARKET_ROOT/packages"
-PUBLISHERS_FILE="$MARKET_ROOT/publishers.json"
 CHANGES_FILE="$MARKET_ROOT/changes.json"
 PRODUCT_REF_FILE="$MARKET_ROOT/product-ref"
 PRODUCT_REPO_URL="https://github.com/ontomato-ai/OntoPlato.git"
@@ -129,7 +128,6 @@ run_stage() {
     --source public \
     --packages "$PACKAGES_ROOT" \
     --previous "$WORK_DIR/previous.json" \
-    --publishers "$PUBLISHERS_FILE" \
     --changes "$CHANGES_FILE" \
     --out-dir "$WORK_DIR/staged" > "$WORK_DIR/stage.json"
   cat "$WORK_DIR/stage.json"

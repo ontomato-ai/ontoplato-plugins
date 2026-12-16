@@ -131,33 +131,25 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 本仓库同时作为 OntoPlato 的**公开市场来源**。已上架的市场制品发布为不可变的 GitHub Release 附件，目录索引维护在 `market-index` 分支上。
 
 - **公开索引地址**：`https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
-- **公开发布者清单地址**：`https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/main/market/publishers.json`
 - **制品基址**：`https://github.com/ontomato-ai/ontoplato-plugins/releases/download/`（每个版本发布在 `market-<key>/package.zip`）
 
 ### 目录约定
 
-- `market/publishers.json`：允许在公开来源发布的发布者标识列表（JSON 字符串数组）。
-- `market/packages/<任意目录>/`：单个市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），目录内只能包含以下两项：
-  - `market.json`：市场清单声明，**不填写** `sourceLevel` 和 `checksum`（由 `market-cli stage` 写入）。
-  - 原格式载荷：`payload.zip`（原格式压缩包）或 `payload/`（原格式目录），二者只能选其一。
+- `market/packages/<任意目录>/`：单个市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），每一类包只保留一种提交形状：
+  - **通用应用（`application`）**：目录内**只放 `package.zip`**（即从 OntoPlato 应用广场直接导出的应用包，已内含 `ontoplato-market.json`），**不再另写 `market.json`**。`market-cli stage` 直接读取包内原有统一清单，按本仓来源写入 `sourceLevel: "public"` 并重算 `checksum`。
+  - **组件包（`component-package`）**（及其他原生格式不含 `ontoplato-market.json` 的类型）：目录内只放 `market.json`（不填写 `sourceLevel` 和 `checksum`）与原格式载荷 `payload.zip` 或 `payload/`（二者只能选其一，且载荷内不得嵌入 `ontoplato-market.json`）。
 - `market/changes.json`：目录级的维护人变更与版本归档清单，由 `market-cli stage` 统一校验并应用。
 - `market/product-ref`：市场校验与发布所使用的 OntoPlato 固定产品 ref（完整提交 SHA 或 tag，不得使用分支名）。
 
-`market/` 下的全部改动均受 `.github/CODEOWNERS` 与主分支保护规则约束，必须经 PR 校验并审核合入 `main`。
-
-### 登记发布者
-
-1. 提 PR 在 `market/publishers.json` 中加入发布者标识（小写字母、数字、`-`、`_`、`.`）。
-2. 待 `Validate market packages` 校验通过并经审核合入 `main` 后，该发布者即可在公开来源上架包。
+`market/` 下的全部改动均受 `.github/CODEOWNERS` 与主分支保护规则约束，必须经 PR 校验并审核合入 `main`。包归属按**完整包标识**（`publisher:kind:name`）由人工审核把关，不再限制同一发布者只能在一个来源发布——同一发布者可同时维护公开包 A 和私有包 B，只要同一个完整包标识不在两源同时存在未归档版本且 `id@version` 不撞号即可。
 
 ### 上架市场包
 
 > 说明：当前 `market-cli` 仅对 `application` 和 `component-package` 开放原格式校验，其余类型待各自属主接入后再开放上架。
 
-1. 确认发布者已在 `market/publishers.json` 中登记。
-2. 在 `market/packages/` 下新建版本目录（例如 `market/packages/application/<publisher>/<name>/<version>/`），仅放入 `market.json` 以及 `payload.zip`（或 `payload/`）。
-3. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `market-cli stage` 对照当时的正式索引校验发布者清单、待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。
-4. 审核合入 `main` 后，仅当 `market/**` 有改动时触发 `Publish Market` 工作流并串行执行：
+1. 在 `market/packages/` 下新建版本目录：应用放入 `package.zip`（例如 `market/packages/application/<publisher>/<name>/<version>/package.zip`），组件包放入 `market.json` 与 `payload.zip`（或 `payload/`）。
+2. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `market-cli stage` 对照当时的正式公开索引校验待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。公开 CI 不读取私有仓。
+3. 审核合入 `main` 后，仅当 `market/**` 有改动时触发 `Publish Market` 工作流并串行执行：
    1. 取上一份正式索引，调用 `market-cli stage` 一次性对仓库里有、正式索引里没有的坐标出包校验，应用 `market/changes.json` 并在完整新索引上规划依赖；
    2. 从已审核的提交创建受保护的 `market-<key>` 标签；
    3. 创建草稿 Release，上传 `package.zip`，再正式发布（受 Release immutability 锁定）；
@@ -167,6 +159,15 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 已发布的版本不可修改或覆盖。请勿修改 `market/packages/` 下已上架的版本目录；发布新版本请另建新目录。
 
 如果 `Publish Market` 在推进 `market-index` 前失败，直接在 GitHub Actions 页面重跑该次失败的工作流即可补发；后续任意涉及 `market/**` 的主分支推送也会因为“仓库里有、正式索引里没有”自动补上尚未进入索引的坐标。
+
+### 同一个包标识从私有转到公开
+
+包归属按完整标识审核且公开 CI 不读私有仓，因此将已在私有来源发布过的包标识转到公开来源时，按以下步骤经两仓审核完成：
+
+1. **停止私有来源新发**：暂停在私有仓继续发布该完整包标识的新版本。
+2. **归档私有历史版本**：在私有仓通过 `market/changes.json` 的 `archive` 将该完整包标识所有未归档版本归档，经审核合入并确认私有索引已更新（历史归档制品仍保留并可供已安装现场取回）。
+3. **在公开仓发下一个未用过的版本号**：在本仓提 PR，沿用原完整包标识并提交**尚未在私有来源发布过的新版本号**；审核人核对私有历史记录，确认旧版已归档且不会出现 `id@version` 撞号后合入。
+4. **发布与冲突兜底**：合入 `main` 后由 `Publish Market` 发布公开版本。若同一完整包标识在公私两源仍有未归档版本或 `id@version` 撞号，私有 CI 和工作台选版都会拒绝该包标识。
 
 ### 更换维护人与归档版本
 
