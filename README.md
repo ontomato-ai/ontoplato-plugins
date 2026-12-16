@@ -126,10 +126,80 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 The integer values must match. If a plugin's required manifest header is missing or does not match the running engine, OntoPlato skips only that plugin subdirectory, logs the exact mismatch at startup, and continues starting normally.
 
+## Public Market (`market/`)
+
+This repository also serves as the **public market source** for OntoPlato. Published market packages are stored as immutable GitHub Release assets and indexed on the `market-index` branch.
+
+- **Public index**: `https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
+- **Public publisher list**: `https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/main/market/publishers.json`
+- **Artifact base URL**: `https://github.com/ontomato-ai/ontoplato-plugins/releases/download/` (each version is published at `market-<key>/package.zip`)
+
+### Directory Layout
+
+- `market/publishers.json` — JSON array of approved public publisher slugs.
+- `market/packages/<directory>/` — Source directory for one package version (recommended: `market/packages/<kind>/<publisher>/<name>/<version>/`). Each package directory must contain:
+  - `market.json` — Market manifest declaration **without** `sourceLevel` or `checksum` (both are computed and written by `market pack`).
+  - Either `payload.zip` (an original-format archive) **or** `payload/` (an original-format directory), never both.
+- `market/changes.json` — Catalog-level maintainer updates and version archival entries applied via `market update-index --changes`.
+- `market/product-ref` — Pinned OntoPlato full commit SHA or tag (never a branch name) used by CI to run `market-cli`.
+
+All paths under `market/` are protected by `.github/CODEOWNERS` and must be merged into `main` through a reviewed pull request.
+
+### Registering a Publisher
+
+1. Open a pull request adding the publisher slug (lowercase letters, digits, `-`, `_`, `.`) to `market/publishers.json`.
+2. Wait for the `Validate market packages` CI check to pass and merge after review.
+
+### Publishing a Package
+
+> Note: Currently `application` and `component-package` pass original-format validation in `market-cli`. Other kinds are rejected until their respective owners connect to the market.
+
+1. Ensure the publisher is already registered in `market/publishers.json`.
+2. Add a new directory under `market/packages/` (for example `market/packages/application/<publisher>/<name>/<version>/`) containing `market.json` and `payload.zip` (or `payload/`).
+3. Open a pull request to `main`. The `Validate market packages` job in `CI` runs `pack`, `verify`, and `update-index` against the current official index without publishing anything.
+4. After review and merge to `main`, the `Publish Market` workflow runs serially:
+   1. Packs, verifies, and validates the candidate index against the previous official index.
+   2. Creates the protected `market-<key>` tag from the reviewed commit on `main`.
+   3. Creates a draft GitHub Release, uploads `package.zip`, and publishes the immutable Release.
+   4. Downloads the published asset anonymously and verifies it with `verify-download`.
+   5. Advances `market-index` with the complete new `index.json` in a single commit.
+
+Published versions are immutable. Never edit a previously published package directory under `market/packages/`; publish a new version in a new directory instead.
+
+### Changing Maintainer or Archiving a Version
+
+Both operations go through a pull request editing `market/changes.json` (processed by `market update-index --changes`):
+
+```json
+{
+  "maintainers": [
+    {
+      "id": "acme:application:demo",
+      "maintainer": {
+        "name": "New Maintainer",
+        "contact": "https://example.com/contact"
+      }
+    }
+  ],
+  "archive": [
+    {
+      "id": "acme:application:demo",
+      "version": "1.0.0"
+    }
+  ]
+}
+```
+
+- **Change maintainer**: Add or update the package's entry in `maintainers`.
+- **Archive a version**: Add `{ "id", "version" }` to `archive`. Archived versions remain downloadable at their original URLs for existing environments, but are skipped during default version selection.
+
+PR CI validates `market/changes.json` against the current official index; merging to `main` triggers `Publish Market` to update `market-index`.
+
 ## Releases and CI
 
-- **CI**: Every push to `main` and every pull request builds and tests all adapters and identity plugins against `ontomato-ai/OntoPlato` `develop`, so breaking changes to either SPI surface early.
-- **Releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
+- **CI**: Every push to `main` and every pull request builds and tests all adapters and identity plugins against `ontomato-ai/OntoPlato` `develop`, so breaking changes to either SPI surface early. Pull requests that touch `market/` also run `Validate market packages` (read-only permissions) using the pinned `market/product-ref`.
+- **Market publishing**: Pushes to `main` trigger `Publish Market` (serial via `concurrency`, `contents: write`) to publish any newly merged market packages and apply `market/changes.json` to `market-index`.
+- **Java plugin releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
 ## License
 

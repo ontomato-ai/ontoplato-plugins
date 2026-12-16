@@ -126,10 +126,80 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 两个整数一致即兼容。如果插件缺少对应清单头或与运行中的后端版本不一致，OntoPlato 会在启动时跳过该插件子目录并打印明确报错原因，不影响其他插件或后端正常启动。
 
+## 公开市场（`market/`）
+
+本仓库同时作为 OntoPlato 的**公开市场来源**。已上架的市场制品发布为不可变的 GitHub Release 附件，目录索引维护在 `market-index` 分支上。
+
+- **公开索引地址**：`https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
+- **公开发布者清单地址**：`https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/main/market/publishers.json`
+- **制品基址**：`https://github.com/ontomato-ai/ontoplato-plugins/releases/download/`（每个版本发布在 `market-<key>/package.zip`）
+
+### 目录约定
+
+- `market/publishers.json`：允许在公开来源发布的发布者标识列表（JSON 字符串数组）。
+- `market/packages/<任意目录>/`：单个市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），目录内必须包含：
+  - `market.json`：市场清单声明，**不填写** `sourceLevel` 和 `checksum`（由 `market pack` 写入）。
+  - 原格式载荷：`payload.zip`（原格式压缩包）或 `payload/`（原格式目录），二者只能选其一。
+- `market/changes.json`：目录级的维护人变更与版本归档清单，由发布流程交给 `market update-index --changes` 处理。
+- `market/product-ref`：市场校验与发布所使用的 OntoPlato 固定产品 ref（完整提交 SHA 或 tag，不得使用分支名）。
+
+`market/` 下的全部改动均受 `.github/CODEOWNERS` 与主分支保护规则约束，必须经 PR 校验并审核合入 `main`。
+
+### 登记发布者
+
+1. 提 PR 在 `market/publishers.json` 中加入发布者标识（小写字母、数字、`-`、`_`、`.`）。
+2. 待 `Validate market packages` 校验通过并经审核合入 `main` 后，该发布者即可在公开来源上架包。
+
+### 上架市场包
+
+> 说明：当前 `market-cli` 仅对 `application` 和 `component-package` 开放原格式校验，其余类型待各自属主接入后再开放上架。
+
+1. 确认发布者已在 `market/publishers.json` 中登记。
+2. 在 `market/packages/` 下新建版本目录（例如 `market/packages/application/<publisher>/<name>/<version>/`），放入 `market.json` 以及 `payload.zip`（或 `payload/`）。
+3. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 跑 `pack`、`verify` 和 `update-index`（以当时的正式索引为上一份），只输出校验结果，不发布制品。
+4. 审核合入 `main` 后，`Publish Market` 工作流串行执行：
+   1. 取上一份正式索引，完成打包、校验并生成候选索引；
+   2. 从已审核的提交创建受保护的 `market-<key>` 标签；
+   3. 创建草稿 Release，上传 `package.zip`，再正式发布（受 Release immutability 锁定）；
+   4. 匿名回读公开下载地址并运行 `verify-download`；
+   5. 全部成功后，以一次提交将完整新索引推进到 `market-index` 分支。
+
+已发布的版本不可修改或覆盖。请勿修改 `market/packages/` 下已上架的版本目录；发布新版本请另建新目录。
+
+### 更换维护人与归档版本
+
+更换维护人与归档已发布版本均通过提 PR 修改 `market/changes.json` 完成（由 `market update-index --changes` 校验并应用）：
+
+```json
+{
+  "maintainers": [
+    {
+      "id": "acme:application:demo",
+      "maintainer": {
+        "name": "New Maintainer",
+        "contact": "https://example.com/contact"
+      }
+    }
+  ],
+  "archive": [
+    {
+      "id": "acme:application:demo",
+      "version": "1.0.0"
+    }
+  ]
+}
+```
+
+- **更换维护人**：在 `maintainers` 中新增或更新对应包 `id` 的维护人信息。
+- **归档版本**：在 `archive` 中追加 `{ "id", "version" }`。归档后原制品与下载地址继续保留，已安装环境仍可取回，仅在默认选版时跳过。
+
+PR 阶段由 CI 对照正式索引校验 `market/changes.json`；合入 `main` 后由 `Publish Market` 更新 `market-index`。
+
 ## 版本管理与 CI / Release
 
-- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，产品接口一有破坏性改动就能发现。
-- **Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
+- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，产品接口一有破坏性改动就能发现。涉及 `market/` 的 PR 同时运行 `Validate market packages`（只读权限），按 `market/product-ref` 校验市场包与目录变更。
+- **市场发布**：向 `main` 推送时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），发布尚未进入索引的市场包并将 `market/changes.json` 应用到 `market-index`。
+- **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 
 ## 开源协议
 
