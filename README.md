@@ -131,33 +131,25 @@ The integer values must match. If a plugin's required manifest header is missing
 This repository also serves as the **public market source** for OntoPlato. Published market packages are stored as immutable GitHub Release assets and indexed on the `market-index` branch.
 
 - **Public index**: `https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
-- **Public publisher list**: `https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/main/market/publishers.json`
 - **Artifact base URL**: `https://github.com/ontomato-ai/ontoplato-plugins/releases/download/` (each version is published at `market-<key>/package.zip`)
 
 ### Directory Layout
 
-- `market/publishers.json` — JSON array of approved public publisher slugs.
-- `market/packages/<directory>/` — Source directory for one package version (recommended: `market/packages/<kind>/<publisher>/<name>/<version>/`). Each package directory must contain only:
-  - `market.json` — Market manifest declaration **without** `sourceLevel` or `checksum` (both are computed and written by `market-cli stage`).
-  - Either `payload.zip` (an original-format archive) **or** `payload/` (an original-format directory), never both.
+- `market/packages/<directory>/` — Source directory for one package version (recommended: `market/packages/<kind>/<publisher>/<name>/<version>/`). Each kind uses strictly one submission shape:
+  - **`application`**: Put **only `package.zip`** (the ZIP exported directly from OntoPlato Application Gallery, which already contains `ontoplato-market.json`). Do **not** add a separate `market.json`. `market-cli stage` reads the original unified manifest inside `package.zip`, stamps `sourceLevel: "public"`, and recomputes `checksum`.
+  - **`component-package`** (and other kinds whose native format does not yet include `ontoplato-market.json`): Put **only `market.json`** (without `sourceLevel` or `checksum`) and either **`payload.zip`** or **`payload/`** (never both, and the payload must not embed `ontoplato-market.json`).
 - `market/changes.json` — Catalog-level maintainer updates and version archival entries applied by `market-cli stage`.
 - `market/product-ref` — Pinned OntoPlato full commit SHA or tag (never a branch name) used by CI to run `market-cli`.
 
-All paths under `market/` are protected by `.github/CODEOWNERS` and must be merged into `main` through a reviewed pull request.
-
-### Registering a Publisher
-
-1. Open a pull request adding the publisher slug (lowercase letters, digits, `-`, `_`, `.`) to `market/publishers.json`.
-2. Wait for the `Validate market packages` CI check to pass and merge after review.
+All paths under `market/` are protected by `.github/CODEOWNERS` and must be merged into `main` through a reviewed pull request. Package ownership is governed per **full package ID** (`publisher:kind:name`) through repository review; the same publisher may maintain public and private packages concurrently as long as a single full package ID does not have unarchived versions in both sources and `id@version` never collides.
 
 ### Publishing a Package
 
 > Note: Currently `application` and `component-package` pass original-format validation in `market-cli`. Other kinds are rejected until their respective owners connect to the market.
 
-1. Ensure the publisher is already registered in `market/publishers.json`.
-2. Add a new directory under `market/packages/` (for example `market/packages/application/<publisher>/<name>/<version>/`) containing only `market.json` and `payload.zip` (or `payload/`).
-3. Open a pull request to `main`. The `Validate market packages` job in `CI` runs `market-cli stage` against the current official index (validating publishers, packages, `changes.json`, and dependencies across the complete candidate index) without publishing anything.
-4. After review and merge to `main`, the `Publish Market` workflow triggers when `market/**` changes and runs serially:
+1. Add a new directory under `market/packages/` (for example `market/packages/application/<publisher>/<name>/<version>/` containing only `package.zip`, or `market/packages/component-package/<publisher>/<name>/<version>/` containing only `market.json` and `payload.zip` / `payload/`).
+2. Open a pull request to `main`. The `Validate market packages` job in `CI` runs `market-cli stage` against the current official public index (validating packages, original formats, `changes.json`, and dependencies across the complete candidate index) without publishing anything. Public CI does not read the private repository.
+3. After review and merge to `main`, the `Publish Market` workflow triggers when `market/**` changes and runs serially:
    1. Fetches the previous official index and runs `market-cli stage` to pack and verify all coordinates not yet in the index, apply `market/changes.json`, and validate dependencies on the complete candidate index.
    2. Creates the protected `market-<key>` tag from the reviewed commit on `main`.
    3. Creates a draft GitHub Release, uploads `package.zip`, and publishes the immutable Release.
@@ -167,6 +159,15 @@ All paths under `market/` are protected by `.github/CODEOWNERS` and must be merg
 Published versions are immutable. Never edit a previously published package directory under `market/packages/`; publish a new version in a new directory instead.
 
 If `Publish Market` fails before advancing `market-index`, re-run the failed workflow run directly to resume publishing. Any subsequent push to `main` touching `market/**` also automatically picks up coordinates present under `market/packages/` that are not yet recorded in the official `index.json`.
+
+### Transferring a Package ID from Private to Public
+
+Because source ownership is per full package ID and public CI does not read the private repository, transferring an existing private package ID to the public source is coordinated through review in both repositories:
+
+1. **Stop private releases**: Stop submitting new versions of that full package ID in the private repository.
+2. **Archive prior private versions**: In the private repository, add every unarchived version of that ID to `market/changes.json` (`archive`), merge after review, and confirm the private index is updated. Historical archived artifacts stay downloadable for existing deployments.
+3. **Publish the next unused version here**: Open a PR in this repository with the same full package ID and a **new, unused version** (never reuse any version previously published privately). Reviewers verify the private history so `id@version` does not collide and prior private versions are archived before merging.
+4. **Verify**: Once merged, `Publish Market` publishes the new public version. If any full ID still has unarchived versions in both sources or collides on `id@version`, both private CI and the Workbench catalog planner reject selecting that ID.
 
 ### Changing Maintainer or Archiving a Version
 
