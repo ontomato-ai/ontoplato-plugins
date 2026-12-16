@@ -155,13 +155,6 @@ resolve_payload() {
   fi
 }
 
-scope_for_kind() {
-  case "$1" in
-    identity-plugin|data-adapter|execution-engine-adapter) echo "deployment" ;;
-    *) echo "domain" ;;
-  esac
-}
-
 order_package_dirs() {
   python3 - "$@" <<'PY'
 import json, sys
@@ -238,21 +231,20 @@ import json, sys
 from pathlib import Path
 proj = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 release = proj["versions"][0]
-print(f"{proj['id']}\t{proj['kind']}\t{release['version']}\t{release['artifact']['path']}")
+print(f"{proj['id']}\t{release['version']}\t{release['artifact']['path']}")
 PY
 )"
-  local id kind version artifact_path scope
-  IFS=$'\t' read -r id kind version artifact_path <<< "$meta"
-  scope="$(scope_for_kind "$kind")"
+  local id version artifact_path
+  IFS=$'\t' read -r id version artifact_path <<< "$meta"
 
-  echo "=== Updating candidate index for ${id}@${version} (scope=${scope}) ==="
+  echo "=== Updating candidate index for ${id}@${version} ==="
   market update-index \
     --source public \
     --previous "$prev_index" \
     --publishers "$PUBLISHERS_FILE" \
     --package "$pkg_zip" \
     --platform "$PLATFORM_VERSION" \
-    --scope "$scope" \
+    --scope domain \
     --out "$next_index"
 
   if [[ -n "$releases_tsv" ]]; then
