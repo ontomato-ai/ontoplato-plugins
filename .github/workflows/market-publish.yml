@@ -1,0 +1,38 @@
+name: Publish Market
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-publish-public
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish public market artifacts and index
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up pnpm 9
+        uses: pnpm/action-setup@v4
+        with:
+          version: "9"
+
+      - name: Publish new market packages and update index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/market.sh publish --commit "${{ github.sha }}"

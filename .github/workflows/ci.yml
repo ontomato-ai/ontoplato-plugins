@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   plugins:
     name: Build and test plugins
@@ -23,3 +26,29 @@ jobs:
 
       - name: Build and test all adapters and identity plugins against OntoPlato develop
         run: bash scripts/build-plugin.sh all --product-ref develop --out ./dist
+
+  market:
+    name: Validate market packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up pnpm 9
+        if: github.event_name == 'pull_request'
+        uses: pnpm/action-setup@v4
+        with:
+          version: "9"
+
+      - name: Validate market changes
+        if: github.event_name == 'pull_request'
+        run: bash scripts/market.sh validate --base "${{ github.event.pull_request.base.sha }}"
