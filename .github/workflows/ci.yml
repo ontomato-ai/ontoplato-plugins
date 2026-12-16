@@ -34,8 +34,6 @@ jobs:
       - name: Checkout
         if: github.event_name == 'pull_request'
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Node.js 24
         if: github.event_name == 'pull_request'
@@ -51,4 +49,4 @@ jobs:
 
       - name: Validate market changes
         if: github.event_name == 'pull_request'
-        run: bash scripts/market.sh validate --base "${{ github.event.pull_request.base.sha }}"
+        run: bash scripts/market.sh validate
