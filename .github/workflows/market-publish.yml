@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "market/**"
+      - "engines/**"
 
 permissions:
   contents: write

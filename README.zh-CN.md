@@ -31,6 +31,26 @@ OntoPlato 产品本身仅内置本地账号登录，外部身份认证与目录�
 
 每款插件在各自模块的 `pom.xml` 中独立维护 `<version>`。
 
+## 执行引擎适配器（`engines/`）
+
+OntoPlato 内置 PI 执行引擎，并通过执行引擎插件 SPI（`apiVersion: 1`，在 `payload/adapter.json` 声明元数据，零第三方 npm 依赖的 ESM 工厂入口 `payload/index.mjs`，在会话沙箱内只读挂载至 `/opt/ontoplato-engine`）加载外部执行引擎适配器：
+
+| 引擎 | 官方市场包标识 | 模块路径 | 版本 | 支持架构 | 上游程序 |
+| --- | --- | --- | --- | --- | --- |
+| `opencode` | `ontoplato:execution-engine-adapter:opencode` | `engines/opencode` | `2.5.1` | `amd64`、`arm64` | OpenCode CLI `v2.5.1`（按 `sources.lock` 装配时下载并校验 SHA-256，不提交进仓库） |
+
+使用 Node.js 24+ 运行离线单测与启动器集成测试：
+
+```bash
+node --test engines/opencode/test/*.test.mjs
+```
+
+本地装配完整的双架构 `payload/` 目录（可设置 `OPENCODE_CACHE_DIR` 复用本地已校验的发布归档避免重复下载）：
+
+```bash
+bash engines/opencode/assemble.sh ./dist/opencode-payload
+```
+
 ## 本地构建
 
 环境要求：Java 21+、Git、Python 3，以及访问 GitHub 和 Maven Central 的网络。
@@ -135,30 +155,31 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 ### 目录约定
 
-- `market/packages/<任意目录>/`：单个市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），每一类包只保留一种提交形状：
+- `market/packages/<任意目录>/`：单个静态市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），每一类包只保留一种提交形状：
   - **通用应用（`application`）**：目录内**只放 `package.zip`**（即从 OntoPlato 应用广场直接导出的应用包，已内含 `ontoplato-market.json`），**不再另写 `market.json`**。`market-cli stage` 直接读取包内原有统一清单，按本仓来源写入 `sourceLevel: "public"` 并重算 `checksum`。
-  - **组件包（`component-package`）**（及其他原生格式不含 `ontoplato-market.json` 的类型）：目录内只放 `market.json`（不填写 `sourceLevel` 和 `checksum`）与原格式载荷 `payload.zip` 或 `payload/`（二者只能选其一，且载荷内不得嵌入 `ontoplato-market.json`）。
+  - **组件包（`component-package`）**、**技能（`skill`）**、**身份插件（`identity-plugin`）**、**数据适配器（`data-adapter`）**与**执行引擎适配器（`execution-engine-adapter`）**（原生格式不含 `ontoplato-market.json` 的类型）：目录内只放 `market.json`（不填写 `sourceLevel` 和 `checksum`）与原格式载荷 `payload.zip` 或 `payload/`（二者只能选其一，且载荷内不得嵌入 `ontoplato-market.json`）。
+- `market/assemblies.json` 与 `market/assemblies/`：按需装配型市场包登记清单与 `market.json` 声明（例如包含大型上游双架构二进制的执行引擎适配器，避免将数百 MiB 二进制提交进 git）。`scripts/market.sh` 会先将 `market/packages/` 复制到临时工作目录，并**仅对尚未在 `market-index` 发布的 `id@version`** 执行 `assembleScript` 装配载荷，后续不改该包的 PR 与发布零下载耗时。
 - `market/changes.json`：目录级的维护人变更与版本归档清单，由 `market-cli stage` 统一校验并应用。
 - `market/product-ref`：市场校验与发布所使用的 OntoPlato 固定产品 ref（完整提交 SHA 或 tag，不得使用分支名）。
 
-`market/` 下的全部改动均受 `.github/CODEOWNERS` 与主分支保护规则约束，必须经 PR 校验并审核合入 `main`。包归属按**完整包标识**（`publisher:kind:name`）由人工审核把关，不再限制同一发布者只能在一个来源发布——同一发布者可同时维护公开包 A 和私有包 B，只要同一个完整包标识不在两源同时存在未归档版本且 `id@version` 不撞号即可。
+`market/` 与 `engines/` 下的全部改动均受 `.github/CODEOWNERS` 与主分支保护规则约束，必须经 PR 校验并审核合入 `main`。包归属按**完整包标识**（`publisher:kind:name`）由人工审核把关，不再限制同一发布者只能在一个来源发布——同一发布者可同时维护公开包 A 和私有包 B，只要同一个完整包标识不在两源同时存在未归档版本且 `id@version` 不撞号即可。
 
 ### 上架市场包
 
-> 说明：当前 `market-cli` 已对 `application`、`component-package`、`skill`、`identity-plugin` 和 `data-adapter` 五类成果开放原格式校验；执行引擎适配器（`execution-engine-adapter`）待其运行时属主接入后开放上架。
+当前 `market-cli` 已支持全部 6 类市场成果的原格式校验与发布：`application`、`component-package`、`skill`、`identity-plugin`、`data-adapter` 和 `execution-engine-adapter`。
 
-1. 在 `market/packages/` 下新建版本目录：应用放入 `package.zip`（例如 `market/packages/application/<publisher>/<name>/<version>/package.zip`），组件包放入 `market.json` 与 `payload.zip`（或 `payload/`）。
-2. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `market-cli stage` 对照当时的正式公开索引校验待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。公开 CI 不读取私有仓。
-3. 审核合入 `main` 后，仅当 `market/**` 有改动时触发 `Publish Market` 工作流并串行执行：
-   1. 取上一份正式索引，调用 `market-cli stage` 一次性对仓库里有、正式索引里没有的坐标出包校验，应用 `market/changes.json` 并在完整新索引上规划依赖；
+1. 在 `market/packages/` 下新建静态版本目录（应用放入 `package.zip`，其他类型放入 `market.json` 与 `payload.zip` 或 `payload/`）；或对包含大型上游二进制的包，在 `market/assemblies.json` 中登记坐标、在 `market/assemblies/` 下放置 `market.json` 并在 `engines/` 下提供装配脚本。
+2. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `scripts/market.sh validate`（按需装配尚未发布的 `assemblies.json` 条目至临时目录并运行 `market-cli stage`），对照当时的正式公开索引校验待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。公开 CI 不读取私有仓。
+3. 审核合入 `main` 后，当 `market/**` 或 `engines/**` 有改动时触发 `Publish Market` 工作流并串行执行：
+   1. 取上一份正式索引，按需装配 `market/assemblies.json` 中尚未发布的版本，并调用 `market-cli stage` 一次性对仓库里有、正式索引里没有的坐标出包校验，应用 `market/changes.json` 并在完整新索引上规划依赖；
    2. 从已审核的提交创建受保护的 `market-<key>` 标签；
    3. 创建草稿 Release，上传 `package.zip`，再正式发布（受 Release immutability 锁定）；
    4. 匿名回读公开下载地址并运行 `market-cli verify-download`；
    5. 全部成功后，以一次提交将完整新索引推进到 `market-index` 分支。
 
-已发布的版本不可修改或覆盖。请勿修改 `market/packages/` 下已上架的版本目录；发布新版本请另建新目录。
+已发布的版本不可修改或覆盖。请勿修改 `market/packages/` 下已上架的版本目录或 `market/assemblies.json` 中已发布的条目；发布新版本请另建新目录或新条目。
 
-如果 `Publish Market` 在推进 `market-index` 前失败，直接在 GitHub Actions 页面重跑该次失败的工作流即可补发；后续任意涉及 `market/**` 的主分支推送也会因为“仓库里有、正式索引里没有”自动补上尚未进入索引的坐标。
+如果 `Publish Market` 在推进 `market-index` 前失败，直接在 GitHub Actions 页面重跑该次失败的工作流即可补发；后续任意涉及 `market/**` 或 `engines/**` 的主分支推送也会因为“仓库里有、正式索引里没有”自动补上尚未进入索引的坐标。
 
 ### 同一个包标识从私有转到公开
 
@@ -200,10 +221,10 @@ PR 阶段由 CI 对照正式索引校验 `market/changes.json`；合入 `main` �
 
 ## 版本管理与 CI / Release
 
-- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，产品接口一有破坏性改动就能发现。PR 同时运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `market-cli stage` 校验市场包与目录变更。
-- **市场发布**：仅当向 `main` 的推送改动了 `market/**` 时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），发布尚未进入正式索引的市场包并将 `market/changes.json` 应用到 `market-index`。
+- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`），产品接口一有破坏性改动就能发现。PR 同时运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
+- **市场发布**：当向 `main` 的推送改动了 `market/**` 或 `engines/**` 时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），按需装配并发布尚未进入正式索引的市场包，并将 `market/changes.json` 应用到 `market-index`。
 - **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 
 ## 开源协议
 
-本仓库采用标准 [Apache License 2.0](LICENSE) 开源协议。本地构建时从 Maven Central 下载的第三方厂商 JDBC 驱动遵循各自厂商的许可协议。
+本仓库采用标准 [Apache License 2.0](LICENSE) 开源协议。本地构建时从 Maven Central 下载的第三方厂商 JDBC 驱动遵循各自厂商的许可协议；包装配阶段下载的第三方执行引擎程序（如 OpenCode CLI 及其内嵌组件）遵循各自上游许可协议，并随装配包附带完整许可证原文与 `THIRD-PARTY-NOTICES.txt`。

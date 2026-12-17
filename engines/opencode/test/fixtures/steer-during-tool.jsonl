@@ -1,0 +1,24 @@
+{"type":"session.inbox.enqueued","data":{"inboxID":"msg_onto_3_open","sessionID":"ses_fixture","item":{"type":"user","payload":{"text":"Start held tool"},"delivery":"steer"}}}
+{"type":"session.execution.started","data":{"sessionID":"ses_fixture"}}
+{"type":"session.inbox.delivered","data":{"sessionID":"ses_fixture","inboxID":"msg_onto_3_open"}}
+{"type":"session.step.started","data":{"sessionID":"ses_fixture","agent":"build","model":{"id":"conformance-lease","providerID":"ontomato","variant":"default"},"assistantMessageID":"msg_asst_1","started":1700000000000}}
+{"type":"session.step.first-token","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.tool.input.started","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_hold","name":"platform_probe"}}
+{"type":"session.tool.input.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_hold","text":"{\"value\":\"hold\"}"}}
+{"type":"session.tool.called","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_hold","input":{"value":"hold"},"executed":false}}
+{"type":"session.step.streamed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.inbox.enqueued","data":{"inboxID":"msg_onto_4_steer","sessionID":"ses_fixture","item":{"type":"user","payload":{"text":"Steered input during tool"},"delivery":"steer"}}}
+{"type":"session.tool.progress","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_hold","metadata":{"ontomatoPartial":{"text":"working..."}}}}
+{"type":"session.tool.success","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_hold","content":[{"type":"text","text":"Returned hold"}],"metadata":{"ontomatoPlatform":true,"truncated":false},"executed":false}}
+{"type":"session.step.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","finish":"tool-calls","rawFinish":"tool_calls","tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}},"cost":0}}
+{"type":"session.usage.updated","data":{"sessionID":"ses_fixture","cost":0,"tokens":{"input":56,"output":20,"reasoning":0,"cache":{"read":0,"write":0}}}}
+{"type":"session.inbox.delivered","data":{"sessionID":"ses_fixture","inboxID":"msg_onto_4_steer"}}
+{"type":"session.step.started","data":{"sessionID":"ses_fixture","agent":"build","model":{"id":"conformance-lease","providerID":"ontomato","variant":"default"},"assistantMessageID":"msg_asst_2","started":1700000000000}}
+{"type":"session.step.first-token","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2"}}
+{"type":"session.text.started","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2","ordinal":0}}
+{"type":"session.text.delta","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2","ordinal":0,"delta":"Handled steer"}}
+{"type":"session.text.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2","ordinal":0,"text":"Handled steer"}}
+{"type":"session.step.streamed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2"}}
+{"type":"session.step.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_2","finish":"stop","rawFinish":"stop","tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}},"cost":0}}
+{"type":"session.usage.updated","data":{"sessionID":"ses_fixture","cost":0,"tokens":{"input":70,"output":25,"reasoning":0,"cache":{"read":0,"write":0}}}}
+{"type":"session.execution.succeeded","data":{"sessionID":"ses_fixture"}}

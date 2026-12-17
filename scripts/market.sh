@@ -12,6 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MARKET_ROOT="$REPO_ROOT/market"
 PACKAGES_ROOT="$MARKET_ROOT/packages"
+ASSEMBLIES_FILE="$MARKET_ROOT/assemblies.json"
 CHANGES_FILE="$MARKET_ROOT/changes.json"
 PRODUCT_REF_FILE="$MARKET_ROOT/product-ref"
 PRODUCT_REPO_URL="https://github.com/ontomato-ai/OntoPlato.git"
@@ -119,14 +120,115 @@ market() {
   )
 }
 
+prepare_staging_packages() {
+  local previous_index="$1"
+  local staging_dir="$2"
+
+  mkdir -p "$staging_dir"
+  cp -R "$PACKAGES_ROOT/." "$staging_dir/"
+
+  if [[ ! -f "$ASSEMBLIES_FILE" ]]; then
+    return
+  fi
+
+  local pending_tsv="$WORK_DIR/pending-assemblies.tsv"
+  node - "$REPO_ROOT" "$ASSEMBLIES_FILE" "$previous_index" > "$pending_tsv" <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+
+const [repoRoot, assembliesPath, previousIndexPath] = process.argv.slice(2);
+const resolvedRepoRoot = fs.realpathSync(repoRoot);
+
+const assemblies = JSON.parse(fs.readFileSync(assembliesPath, "utf8"));
+if (!assemblies || typeof assemblies !== "object" || !Array.isArray(assemblies.packages)) {
+  throw new Error(`Expected { "packages": [...] } in ${assembliesPath}`);
+}
+
+const previous = JSON.parse(fs.readFileSync(previousIndexPath, "utf8"));
+const published = new Set();
+for (const entry of Array.isArray(previous?.entries) ? previous.entries : []) {
+  if (!entry || typeof entry.id !== "string" || !Array.isArray(entry.versions)) continue;
+  for (const rel of entry.versions) {
+    if (rel && typeof rel.version === "string") {
+      published.add(`${entry.id}\0${rel.version}`);
+    }
+  }
+}
+
+function assertRepoFile(relPath, fieldName) {
+  if (typeof relPath !== "string" || relPath.length === 0 || path.isAbsolute(relPath)) {
+    throw new Error(`Invalid relative path for ${fieldName}: ${String(relPath)}`);
+  }
+  const abs = path.resolve(resolvedRepoRoot, relPath);
+  const real = fs.realpathSync(abs);
+  if (real !== resolvedRepoRoot && !real.startsWith(`${resolvedRepoRoot}${path.sep}`)) {
+    throw new Error(`Path for ${fieldName} escapes repository root: ${relPath}`);
+  }
+  if (!fs.statSync(real).isFile()) {
+    throw new Error(`Expected regular file for ${fieldName}: ${relPath}`);
+  }
+  return real;
+}
+
+const seen = new Set();
+assemblies.packages.forEach((item, index) => {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    throw new Error(`Invalid package entry at index ${index} in ${assembliesPath}`);
+  }
+  const { id, version, marketJson, assembleScript } = item;
+  if (typeof id !== "string" || !id || typeof version !== "string" || !version) {
+    throw new Error(`Assembly entry at index ${index} requires non-empty id and version`);
+  }
+  const key = `${id}\0${version}`;
+  if (seen.has(key)) {
+    throw new Error(`Duplicate coordinate ${id}@${version} in ${assembliesPath}`);
+  }
+  seen.add(key);
+
+  const marketJsonPath = assertRepoFile(marketJson, `${id}@${version}.marketJson`);
+  assertRepoFile(assembleScript, `${id}@${version}.assembleScript`);
+
+  const declaration = JSON.parse(fs.readFileSync(marketJsonPath, "utf8"));
+  if (declaration?.id !== id || declaration?.version !== version) {
+    throw new Error(
+      `Coordinate mismatch between ${assembliesPath} (${id}@${version}) and ${marketJson} (${declaration?.id}@${declaration?.version})`,
+    );
+  }
+
+  if (published.has(key)) {
+    process.stderr.write(`Skipping already-published assembled package ${id}@${version}\n`);
+    return;
+  }
+
+  const slot = String(index + 1).padStart(3, "0");
+  process.stdout.write(`${slot}\t${id}\t${version}\t${marketJson}\t${assembleScript}\n`);
+});
+NODE
+
+  while IFS=$'\t' read -r slot id version market_json assemble_script; do
+    [[ -z "$slot" ]] && continue
+    local pkg_dir="$staging_dir/_assembled/${slot}"
+    mkdir -p "$pkg_dir"
+    cp "$REPO_ROOT/$market_json" "$pkg_dir/market.json"
+    echo "=== Assembling ${id}@${version} via ${assemble_script} ==="
+    bash "$REPO_ROOT/$assemble_script" "$pkg_dir/payload"
+    if [[ ! -d "$pkg_dir/payload" || -z "$(ls -A "$pkg_dir/payload" 2>/dev/null)" ]]; then
+      echo "[error] Assembly script did not produce a non-empty payload directory for ${id}@${version}" >&2
+      exit 1
+    fi
+  done < "$pending_tsv"
+}
+
 run_stage() {
+  local staging_packages_dir="$WORK_DIR/packages"
   load_previous_index "$WORK_DIR/previous.json"
+  prepare_staging_packages "$WORK_DIR/previous.json" "$staging_packages_dir"
   prepare_product_cli
 
   echo "=== Running market-cli stage ==="
   market stage \
     --source public \
-    --packages "$PACKAGES_ROOT" \
+    --packages "$staging_packages_dir" \
     --previous "$WORK_DIR/previous.json" \
     --changes "$CHANGES_FILE" \
     --out-dir "$WORK_DIR/staged" > "$WORK_DIR/stage.json"

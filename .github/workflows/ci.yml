@@ -27,6 +27,21 @@ jobs:
       - name: Build and test all adapters and identity plugins against OntoPlato develop
         run: bash scripts/build-plugin.sh all --product-ref develop --out ./dist
 
+  engines:
+    name: Test execution engine adapters
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run OpenCode execution engine adapter unit tests
+        run: node --test engines/opencode/test/*.test.mjs
+
   market:
     name: Validate market packages
     runs-on: ubuntu-latest

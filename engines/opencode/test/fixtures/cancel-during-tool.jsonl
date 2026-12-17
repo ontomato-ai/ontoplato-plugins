@@ -1,0 +1,15 @@
+{"type":"session.created","data":{"sessionID":"ses_fixture","slug":"proud-orchid","version":"2.5.1","projectID":"55e56e3d437ebffaa44907fee4351f40cdd067f1","location":{"directory":"/workspace"},"subpath":"","title":"OntoPlato session","model":{"id":"conformance-lease","providerID":"ontomato"}}}
+{"type":"session.inbox.enqueued","data":{"inboxID":"msg_onto_5_cancel","sessionID":"ses_fixture","item":{"type":"user","payload":{"text":"Start cancellable tool"},"delivery":"steer"}}}
+{"type":"session.execution.started","data":{"sessionID":"ses_fixture"}}
+{"type":"session.instructions.updated","data":{"sessionID":"ses_fixture","delta":{"core/instructions":"75b9f871ee1849d06c0b9e7498d6589385650c38abbe6e6f22cf8ff8ea4d700e","core/date":"1e91db0f6ca0f8565e7ea6012c42bfbbfaf22b0d68acd0713b6cdd9de2d4b6c8","core/environment":"bc4dc55e336cf12f6d29b3af57cb51cdfd37ada6030a066b4e4a2abe6e440189"}}}
+{"type":"session.inbox.delivered","data":{"sessionID":"ses_fixture","inboxID":"msg_onto_5_cancel"}}
+{"type":"session.step.started","data":{"sessionID":"ses_fixture","agent":"build","model":{"id":"conformance-lease","providerID":"ontomato","variant":"default"},"assistantMessageID":"msg_asst_1","started":1700000000000}}
+{"type":"session.step.first-token","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.tool.input.started","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_cancel","name":"platform_probe"}}
+{"type":"session.tool.input.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_cancel","text":"{\"value\":\"cancel\"}"}}
+{"type":"session.tool.called","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_cancel","input":{"value":"cancel"},"executed":false}}
+{"type":"session.step.streamed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.tool.failed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","id":"call_cancel","error":{"type":"unknown","message":"The operation was aborted."},"executed":false}}
+{"type":"session.step.failed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","error":{"type":"aborted","message":"Step interrupted"},"rawFinish":"tool_calls","tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}},"cost":0}}
+{"type":"session.usage.updated","data":{"sessionID":"ses_fixture","cost":0,"tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}}}}
+{"type":"session.execution.interrupted","data":{"sessionID":"ses_fixture","reason":"user"}}
