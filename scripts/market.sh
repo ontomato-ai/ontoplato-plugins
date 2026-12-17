@@ -3,8 +3,8 @@
 # OntoPlato product repo's market-cli.
 #
 # Usage:
-#   bash scripts/market.sh validate [--product-ref <sha-or-tag>] [--previous-index <path>]
-#   bash scripts/market.sh publish --commit <sha> [--product-ref <sha-or-tag>] [--previous-index <path>]
+#   bash scripts/market.sh validate [--product-ref <sha-or-tag>] [--product-dir <path>] [--previous-index <path>]
+#   bash scripts/market.sh publish --commit <sha> [--product-ref <sha-or-tag>] [--product-dir <path>] [--previous-index <path>]
 
 set -euo pipefail
 
@@ -30,6 +30,7 @@ shift
 
 COMMIT_SHA=""
 PRODUCT_REF=""
+PRODUCT_DIR_ARG=""
 PREVIOUS_INDEX_ARG=""
 
 while [[ $# -gt 0 ]]; do
@@ -40,6 +41,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --product-ref)
       PRODUCT_REF="${2:?--product-ref requires a full commit SHA or tag}"
+      shift 2
+      ;;
+    --product-dir)
+      PRODUCT_DIR_ARG="${2:?--product-dir requires a directory path}"
       shift 2
       ;;
     --previous-index)
@@ -86,7 +91,17 @@ load_previous_index() {
   git -C "$REPO_ROOT" show FETCH_HEAD:index.json > "$dest"
 }
 
-prepare_product_cli() {
+checkout_product_repo() {
+  if [[ -n "$PRODUCT_DIR_ARG" ]]; then
+    if [[ ! -d "$PRODUCT_DIR_ARG" ]]; then
+      echo "[error] Product directory does not exist: $PRODUCT_DIR_ARG" >&2
+      exit 1
+    fi
+    PRODUCT_DIR="$(cd "$PRODUCT_DIR_ARG" && pwd)"
+    echo "=== Using existing OntoPlato checkout at $PRODUCT_DIR ==="
+    return
+  fi
+
   if [[ -z "$PRODUCT_REF" ]]; then
     PRODUCT_REF="$(tr -d '[:space:]' < "$PRODUCT_REF_FILE")"
   fi
@@ -103,6 +118,15 @@ prepare_product_cli() {
     git_fetch_with_timeout "$PRODUCT_DIR" "$PRODUCT_REPO_URL" "refs/tags/${PRODUCT_REF}"
   fi
   git -C "$PRODUCT_DIR" checkout -q --detach FETCH_HEAD
+}
+
+install_product_cli() {
+  if [[ -n "$PRODUCT_DIR_ARG" \
+    && -f "$PRODUCT_DIR/packages/contracts/node_modules/tsx/dist/loader.mjs" \
+    && -f "$PRODUCT_DIR/dist/apps-sdk/current.json" ]]; then
+    echo "=== Reusing installed OntoPlato dependencies and built SDK ==="
+    return
+  fi
 
   echo "=== Installing OntoPlato dependencies and building SDK ==="
   (
@@ -175,9 +199,16 @@ assemblies.packages.forEach((item, index) => {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     throw new Error(`Invalid package entry at index ${index} in ${assembliesPath}`);
   }
-  const { id, version, marketJson, assembleScript } = item;
+  const { id, version, marketJson, assembleScript, args } = item;
   if (typeof id !== "string" || !id || typeof version !== "string" || !version) {
     throw new Error(`Assembly entry at index ${index} requires non-empty id and version`);
+  }
+  let extraArgs = [];
+  if (args !== undefined) {
+    if (!Array.isArray(args) || !args.every(a => typeof a === "string" && a.length > 0 && !a.includes("\0"))) {
+      throw new Error(`Assembly entry ${id}@${version} has invalid args (expected array of non-empty strings)`);
+    }
+    extraArgs = args;
   }
   const key = `${id}\0${version}`;
   if (seen.has(key)) {
@@ -201,17 +232,27 @@ assemblies.packages.forEach((item, index) => {
   }
 
   const slot = String(index + 1).padStart(3, "0");
-  process.stdout.write(`${slot}\t${id}\t${version}\t${marketJson}\t${assembleScript}\n`);
+  process.stdout.write(`${slot}\t${id}\t${version}\t${marketJson}\t${assembleScript}\t${JSON.stringify(extraArgs)}\n`);
 });
 NODE
 
-  while IFS=$'\t' read -r slot id version market_json assemble_script; do
+  while IFS=$'\t' read -r slot id version market_json assemble_script args_json; do
     [[ -z "$slot" ]] && continue
     local pkg_dir="$staging_dir/_assembled/${slot}"
     mkdir -p "$pkg_dir"
     cp "$REPO_ROOT/$market_json" "$pkg_dir/market.json"
+    local extra_args=()
+    if [[ -n "${args_json:-}" && "$args_json" != "[]" ]]; then
+      while IFS= read -r -d '' arg; do
+        extra_args+=("$arg")
+      done < <(node -e 'for (const a of JSON.parse(process.argv[1])) process.stdout.write(a + "\0");' "$args_json")
+    fi
     echo "=== Assembling ${id}@${version} via ${assemble_script} ==="
-    EXPECTED_VERSION="$version" bash "$REPO_ROOT/$assemble_script" "$pkg_dir/payload"
+    EXPECTED_VERSION="$version" \
+      EXPECTED_PACKAGE_ID="$id" \
+      ONTOPLATO_PRODUCT_DIR="$PRODUCT_DIR" \
+      ONTOPLATO_CORE_STAMP_FILE="$WORK_DIR/core-installed.stamp" \
+      bash "$REPO_ROOT/$assemble_script" ${extra_args[@]+"${extra_args[@]}"} "$pkg_dir/payload"
     if [[ ! -d "$pkg_dir/payload" || -z "$(ls -A "$pkg_dir/payload" 2>/dev/null)" ]]; then
       echo "[error] Assembly script did not produce a non-empty payload directory for ${id}@${version}" >&2
       exit 1
@@ -222,8 +263,9 @@ NODE
 run_stage() {
   local staging_packages_dir="$WORK_DIR/packages"
   load_previous_index "$WORK_DIR/previous.json"
+  checkout_product_repo
   prepare_staging_packages "$WORK_DIR/previous.json" "$staging_packages_dir"
-  prepare_product_cli
+  install_product_cli
 
   echo "=== Running market-cli stage ==="
   market stage \

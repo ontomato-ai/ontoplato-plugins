@@ -1,0 +1,35 @@
+# Copy into backend_data/identity-plugins.yaml and set ONTOMATO_IDENTITY_PLUGINS_CONFIG.
+# Set ONTOMATO_PUBLIC_ORIGIN and WECOM_APP_SECRET in the deployment .env file.
+plugins:
+  - id: wecom
+    enabled: true
+    order: 10
+    allowedCapabilities: [redirect, directory]
+    authPolicy:
+      autoProvision: true
+      provisionDomainIds: ["<target-domain-id>"]
+      provisionRoleNames: ["user"]
+      allowedDomains: ["<target-domain-id>"]
+    directoryPolicy:
+      cron: "0 0 2 * * *"
+      targetDomainIds: ["<target-domain-id>"]
+      allowGlobalAccountDelete: false
+      # Must be true for absencePolicy: revoke_domain to remove absent members from the target domain.
+      allowDomainMembershipRevoke: true
+    timeoutsMs:
+      create: 5000
+      beginLogin: 5000
+      # Cold token fetch + auth/getuserinfo + user/get (with optional single token refresh)
+      completeLogin: 15000
+      # Per-department user/list calls scale with visible department count
+      directory: 120000
+    settings:
+      corpId: "ww0000000000000000"
+      agentId: 1000002
+      secret: "${WECOM_APP_SECRET}"
+      connectTimeoutMs: 3000
+      readTimeoutMs: 5000
+      loginCodeCase: lower
+      rootOrgPath: []
+      includeRootDepartment: false
+      absencePolicy: revoke_domain

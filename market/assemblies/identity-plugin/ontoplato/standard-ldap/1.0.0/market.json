@@ -1,0 +1,16 @@
+{
+  "id": "ontoplato:identity-plugin:standard-ldap",
+  "kind": "identity-plugin",
+  "version": "1.0.0",
+  "platformRange": "^5.0.0",
+  "title": "Enterprise LDAP",
+  "description": "Official standard LDAP/LDAPS password authentication identity plugin for OntoPlato (pure JDK JNDI).",
+  "provides": [
+    "password"
+  ],
+  "inputs": [],
+  "maintainer": {
+    "name": "OntoPlato",
+    "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "ontoplato:identity-plugin:wecom",
+  "kind": "identity-plugin",
+  "version": "1.0.1",
+  "platformRange": "^5.0.0",
+  "title": "WeCom",
+  "description": "Official WeCom (Enterprise WeChat) self-built app identity plugin for OntoPlato supporting redirect SSO and directory synchronization.",
+  "provides": [
+    "redirect",
+    "directory"
+  ],
+  "inputs": [],
+  "maintainer": {
+    "name": "OntoPlato",
+    "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+  }
+}

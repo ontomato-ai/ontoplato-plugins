@@ -35,8 +35,11 @@ Targets:
   <plugin-dir>              Path to an external Maven plugin directory containing pom.xml
 
 Options:
-  --product-ref <ref>       Required. OntoPlato Git tag, branch, or commit SHA
-                            (fetched shallowly from https://github.com/ontomato-ai/OntoPlato)
+  --product-ref <ref>       OntoPlato Git tag, branch, or commit SHA (required unless
+                            --product-dir or ONTOPLATO_PRODUCT_DIR is provided; fetched
+                            shallowly from https://github.com/ontomato-ai/OntoPlato)
+  --product-dir <dir>       Use an existing OntoPlato checkout instead of fetching
+                            (also configurable via ONTOPLATO_PRODUCT_DIR)
   --out <dir>               Output directory for plugin directories and archives
                             (defaults: ./dist/adapters, ./dist/identity, or ./dist for all)
   --local-repo <dir>        Local Maven repository path (default: $HOME/.m2/repository)
@@ -72,6 +75,7 @@ TARGET="$1"
 shift
 
 PRODUCT_REF=""
+PRODUCT_DIR_OPT="${ONTOPLATO_PRODUCT_DIR:-}"
 OUT_DIR=""
 LOCAL_M2="${MAVEN_REPO_LOCAL:-$HOME/.m2/repository}"
 MAVEN_SETTINGS=""
@@ -81,6 +85,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --product-ref)
       PRODUCT_REF="${2:?--product-ref requires a tag, branch, or commit SHA}"
+      shift 2
+      ;;
+    --product-dir)
+      PRODUCT_DIR_OPT="${2:?--product-dir requires a directory path}"
       shift 2
       ;;
     --out)
@@ -154,8 +162,8 @@ case "$TARGET" in
     ;;
 esac
 
-if [[ -z "$PRODUCT_REF" ]]; then
-  echo "[error] --product-ref <OntoPlato tag, branch, or commit> is required" >&2
+if [[ -z "$PRODUCT_REF" && -z "$PRODUCT_DIR_OPT" ]]; then
+  echo "[error] --product-ref <OntoPlato tag, branch, or commit> (or --product-dir / ONTOPLATO_PRODUCT_DIR) is required" >&2
   exit 1
 fi
 
@@ -178,19 +186,34 @@ if [[ -z "$OUT_DIR" ]]; then
   fi
 fi
 
-PRODUCT_TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$PRODUCT_TMP_DIR"' EXIT
+PRODUCT_TMP_DIR=""
+if [[ -n "$PRODUCT_DIR_OPT" ]]; then
+  if [[ ! -d "$PRODUCT_DIR_OPT" ]]; then
+    echo "[error] OntoPlato product directory does not exist: $PRODUCT_DIR_OPT" >&2
+    exit 1
+  fi
+  CORE_REPO="$(cd "$PRODUCT_DIR_OPT" && pwd)"
+  RESOLVED_FULL_SHA="$(git -C "$CORE_REPO" rev-parse HEAD 2>/dev/null || echo "local")"
+  RESOLVED_SHA="$(git -C "$CORE_REPO" rev-parse --short HEAD 2>/dev/null || echo "local")"
+  REF_LABEL="${PRODUCT_REF:-$RESOLVED_SHA}"
+  echo "=== [1/4] Using existing OntoPlato checkout at $CORE_REPO ($REF_LABEL@$RESOLVED_SHA) ==="
+else
+  PRODUCT_TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "$PRODUCT_TMP_DIR"' EXIT
 
-echo "=== [1/4] Fetching OntoPlato ref '$PRODUCT_REF' from $PRODUCT_REPO_URL ==="
-git init -q "$PRODUCT_TMP_DIR"
-git -C "$PRODUCT_TMP_DIR" remote add origin "$PRODUCT_REPO_URL"
-git -C "$PRODUCT_TMP_DIR" fetch --depth 1 origin "$PRODUCT_REF"
-git -C "$PRODUCT_TMP_DIR" checkout -q --detach FETCH_HEAD
-RESOLVED_SHA="$(git -C "$PRODUCT_TMP_DIR" rev-parse --short HEAD)"
+  echo "=== [1/4] Fetching OntoPlato ref '$PRODUCT_REF' from $PRODUCT_REPO_URL ==="
+  git init -q "$PRODUCT_TMP_DIR"
+  git -C "$PRODUCT_TMP_DIR" remote add origin "$PRODUCT_REPO_URL"
+  git -C "$PRODUCT_TMP_DIR" fetch --depth 1 origin "$PRODUCT_REF"
+  git -C "$PRODUCT_TMP_DIR" checkout -q --detach FETCH_HEAD
+  RESOLVED_FULL_SHA="$(git -C "$PRODUCT_TMP_DIR" rev-parse HEAD)"
+  RESOLVED_SHA="$(git -C "$PRODUCT_TMP_DIR" rev-parse --short HEAD)"
+  REF_LABEL="$PRODUCT_REF"
+  CORE_REPO="$PRODUCT_TMP_DIR"
+fi
 
-CORE_REPO="$PRODUCT_TMP_DIR"
 if [[ ! -f "$CORE_REPO/packages/data-engine-core/pom.xml" ]]; then
-  echo "[error] packages/data-engine-core/pom.xml not found in OntoPlato ref '$PRODUCT_REF'" >&2
+  echo "[error] packages/data-engine-core/pom.xml not found in OntoPlato checkout '$CORE_REPO'" >&2
   exit 1
 fi
 
@@ -233,6 +256,7 @@ PY
 
 MVN_BIN="$CORE_REPO/mvnw"
 mkdir -p "$LOCAL_M2"
+LOCAL_M2="$(cd "$LOCAL_M2" && pwd)"
 
 MVN_SETTINGS_ARGS=()
 if [[ -n "$MAVEN_SETTINGS" ]]; then
@@ -247,17 +271,29 @@ if [[ -n "$IDENTITY_API_VERSION" ]]; then
   API_SUMMARY="${API_SUMMARY:+${API_SUMMARY}, }identity-api=v$IDENTITY_API_VERSION"
 fi
 
-echo "=== [2/4] Installing data-engine-core (ref=$PRODUCT_REF@$RESOLVED_SHA, core=$CORE_VERSION, $API_SUMMARY) ==="
-(
-  cd "$CORE_REPO"
-  "$MVN_BIN" -B -ntp ${MVN_SETTINGS_ARGS[@]+"${MVN_SETTINGS_ARGS[@]}"} \
-    -Dmaven.repo.local="$LOCAL_M2" \
-    -pl packages/data-engine-core -am -DskipTests install
-)
+CORE_STAMP_KEY="${CORE_REPO}|${RESOLVED_FULL_SHA}|${CORE_VERSION}|${LOCAL_M2}"
+CORE_INSTALLED=0
+if [[ -n "${ONTOPLATO_CORE_STAMP_FILE:-}" && -f "$ONTOPLATO_CORE_STAMP_FILE" ]] \
+  && [[ "$(cat "$ONTOPLATO_CORE_STAMP_FILE")" == "$CORE_STAMP_KEY" ]] \
+  && [[ -f "$LOCAL_M2/io/ontomato/data-engine-core/$CORE_VERSION/data-engine-core-$CORE_VERSION.jar" ]] \
+  && [[ -f "$LOCAL_M2/io/ontomato/data-engine-core/$CORE_VERSION/data-engine-core-$CORE_VERSION.pom" ]]; then
+  CORE_INSTALLED=1
+fi
 
-# OntoPlato uses CI-friendly ${revision}; expand the placeholder in installed POMs
-# so external Maven projects can resolve transitive dependencies cleanly.
-python3 - "$LOCAL_M2" "$CORE_VERSION" <<'PY'
+if [[ "$CORE_INSTALLED" -eq 1 ]]; then
+  echo "=== [2/4] Reusing installed data-engine-core (ref=$REF_LABEL@$RESOLVED_SHA, core=$CORE_VERSION, $API_SUMMARY) ==="
+else
+  echo "=== [2/4] Installing data-engine-core (ref=$REF_LABEL@$RESOLVED_SHA, core=$CORE_VERSION, $API_SUMMARY) ==="
+  (
+    cd "$CORE_REPO"
+    "$MVN_BIN" -B -ntp ${MVN_SETTINGS_ARGS[@]+"${MVN_SETTINGS_ARGS[@]}"} \
+      -Dmaven.repo.local="$LOCAL_M2" \
+      -pl packages/data-engine-core -am -DskipTests install
+  )
+
+  # OntoPlato uses CI-friendly ${revision}; expand the placeholder in installed POMs
+  # so external Maven projects can resolve transitive dependencies cleanly.
+  python3 - "$LOCAL_M2" "$CORE_VERSION" <<'PY'
 import sys
 from pathlib import Path
 
@@ -274,6 +310,12 @@ for rel in [
         if fixed != text:
             pom.write_text(fixed, encoding="utf-8")
 PY
+
+  if [[ -n "${ONTOPLATO_CORE_STAMP_FILE:-}" ]]; then
+    mkdir -p "$(dirname "$ONTOPLATO_CORE_STAMP_FILE")"
+    printf '%s\n' "$CORE_STAMP_KEY" > "$ONTOPLATO_CORE_STAMP_FILE"
+  fi
+fi
 
 MVN_GOAL=(clean package)
 if [[ "$TEST_ONLY" -eq 1 ]]; then

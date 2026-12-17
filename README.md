@@ -153,12 +153,25 @@ This repository also serves as the **public market source** for OntoPlato. Publi
 - **Public index**: `https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
 - **Artifact base URL**: `https://github.com/ontomato-ai/ontoplato-plugins/releases/download/` (each version is published at `market-<key>/package.zip`)
 
+### Official Market Packages
+
+The public market currently publishes ready-to-install packages for all official plugins in this repository (assembled on demand via `market/assemblies.json`, including vendor JDBC drivers, runtime dependency JARs, and identity plugin `identity-plugins.example.yaml` templates):
+
+| Package ID | Kind | Version | Provides |
+| --- | --- | --- | --- |
+| `ontoplato:data-adapter:dm` | `data-adapter` | `1.0.1` | `dm` |
+| `ontoplato:data-adapter:db2` | `data-adapter` | `1.0.1` | `db2` |
+| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.0.1` | `oracle` |
+| `ontoplato:identity-plugin:standard-ldap` | `identity-plugin` | `1.0.0` | `password` |
+| `ontoplato:identity-plugin:wecom` | `identity-plugin` | `1.0.1` | `redirect`, `directory` |
+| `ontoplato:execution-engine-adapter:opencode` | `execution-engine-adapter` | `2.5.1` | `opencode` |
+
 ### Directory Layout
 
 - `market/packages/<directory>/` — Source directory for one static package version (recommended: `market/packages/<kind>/<publisher>/<name>/<version>/`). Each kind uses strictly one submission shape:
   - **`application`**: Put **only `package.zip`** (the ZIP exported directly from OntoPlato Application Gallery, which already contains `ontoplato-market.json`). Do **not** add a separate `market.json`. `market-cli stage` reads the original unified manifest inside `package.zip`, stamps `sourceLevel: "public"`, and recomputes `checksum`.
   - **`component-package`**, **`skill`**, **`identity-plugin`**, **`data-adapter`**, and **`execution-engine-adapter`** (kinds whose native format does not embed `ontoplato-market.json`): Put **only `market.json`** (without `sourceLevel` or `checksum`) and either **`payload.zip`** or **`payload/`** (never both, and the payload must not embed `ontoplato-market.json`).
-- `market/assemblies.json` and `market/assemblies/` — Registry and `market.json` declarations for packages whose large upstream binaries (such as dual-arch execution engine adapters) are assembled on demand during staging rather than committed to git. `scripts/market.sh` copies `market/packages/` into a temporary staging tree and runs each entry's `assembleScript` **only when `id@version` is not yet published** in `market-index`, keeping subsequent PRs and publishes zero-overhead.
+- `market/assemblies.json` and `market/assemblies/` — Registry and `market.json` declarations for packages whose runtime artifacts (such as dual-arch execution engine adapters and official Java data adapters / identity plugins with vendor JDBC drivers or runtime JARs) are assembled on demand during staging rather than committed to git. `scripts/market.sh` copies `market/packages/` into a temporary staging tree and runs each entry's `assembleScript` **only when `id@version` is not yet published** in `market-index`, keeping subsequent PRs and publishes zero-overhead.
 - `market/changes.json` — Catalog-level maintainer updates and version archival entries applied by `market-cli stage`.
 - `market/product-ref` — Pinned OntoPlato full commit SHA or tag (never a branch name) used by CI to run `market-cli`.
 
@@ -170,7 +183,7 @@ All six market kinds are supported: `application`, `component-package`, `skill`,
 
 1. Add a new static directory under `market/packages/` (for example `market/packages/application/<publisher>/<name>/<version>/` containing only `package.zip`, or `market/packages/component-package/<publisher>/<name>/<version>/` containing only `market.json` and `payload.zip` / `payload/`), or register an assembled package version in `market/assemblies.json` with its `market.json` under `market/assemblies/` and an assembly script under `engines/`.
 2. Open a pull request to `main`. The `Validate market packages` job in `CI` runs `scripts/market.sh validate` (assembling any unpublished entries in `market/assemblies.json` into a temporary directory and invoking `market-cli stage` against the current official public index to validate packages, original formats, `changes.json`, and dependencies across the complete candidate index) without publishing anything. Public CI does not read the private repository.
-3. After review and merge to `main`, the `Publish Market` workflow triggers when `market/**` or `engines/**` changes and runs serially:
+3. After review and merge to `main`, the `Publish Market` workflow triggers when `market/**`, `engines/**`, `adapters/**`, `identity/**`, or the market/assembly scripts change and runs serially:
    1. Fetches the previous official index, assembles any unpublished entries in `market/assemblies.json`, and runs `market-cli stage` to pack and verify all coordinates not yet in the index, apply `market/changes.json`, and validate dependencies on the complete candidate index.
    2. Creates the protected `market-<key>` tag from the reviewed commit on `main`.
    3. Creates a draft GitHub Release, uploads `package.zip`, and publishes the immutable Release.
@@ -222,7 +235,7 @@ PR CI validates `market/changes.json` against the current official index; mergin
 ## Releases and CI
 
 - **CI**: Every push to `main` and every pull request builds and tests all adapters and identity plugins against `ontomato-ai/OntoPlato` `develop` (catching breaking SPI changes early) and runs execution engine adapter unit tests (`node --test engines/opencode/test/*.test.mjs`). Pull requests also run `Validate market packages` (read-only permissions) via `scripts/market.sh validate` using the pinned `market/product-ref`.
-- **Market publishing**: Pushes to `main` touching `market/**` or `engines/**` trigger `Publish Market` (serial via `concurrency`, `contents: write`) to assemble and publish any coordinates in `market/packages/` or `market/assemblies.json` not yet in the official index and apply `market/changes.json` to `market-index`.
+- **Market publishing**: Pushes to `main` touching `market/**`, `engines/**`, `adapters/**`, `identity/**`, or the market/assembly scripts trigger `Publish Market` (serial via `concurrency`, `contents: write`) to assemble and publish any coordinates in `market/packages/` or `market/assemblies.json` not yet in the official index and apply `market/changes.json` to `market-index`.
 - **Java plugin releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
 ## License
