@@ -1,4 +1,5 @@
 /market/ @eloyVoss
+/engines/ @eloyVoss
 /.github/CODEOWNERS @eloyVoss
 /.github/workflows/market-publish.yml @eloyVoss
 /scripts/market.sh @eloyVoss

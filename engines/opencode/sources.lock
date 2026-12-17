@@ -1,0 +1,3 @@
+# Architecture version SHA256 release archive
+amd64 2.5.1 44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz
+arm64 2.5.1 6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372 https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-arm64.tar.gz

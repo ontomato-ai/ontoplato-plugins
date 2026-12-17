@@ -1,0 +1,17 @@
+{"type":"session.created","data":{"sessionID":"ses_fixture","slug":"eager-garden","version":"2.5.1","projectID":"331156d4f3e396677d48f60e3e413114fff6017d","location":{"directory":"/workspace"},"subpath":"","title":"OntoPlato session","model":{"id":"conformance-lease","providerID":"ontomato"}}}
+{"type":"session.inbox.enqueued","data":{"inboxID":"msg_onto_1_opening","sessionID":"ses_fixture","item":{"type":"user","payload":{"text":"Hello"},"delivery":"steer"}}}
+{"type":"session.execution.started","data":{"sessionID":"ses_fixture"}}
+{"type":"session.instructions.updated","data":{"sessionID":"ses_fixture","delta":{"core/instructions":"1da529753cb015521c7238d60f6aec53179d396cc87fd4646405f5325b997117","core/date":"1e91db0f6ca0f8565e7ea6012c42bfbbfaf22b0d68acd0713b6cdd9de2d4b6c8","core/environment":"9ba1251be549b7e6490a105e8783f12e40bc9cba41c6f8e1f653c6d9fc1cf6b2"}}}
+{"type":"session.inbox.delivered","data":{"sessionID":"ses_fixture","inboxID":"msg_onto_1_opening"}}
+{"type":"session.step.started","data":{"sessionID":"ses_fixture","agent":"build","model":{"id":"conformance-lease","providerID":"ontomato","variant":"default"},"assistantMessageID":"msg_asst_1","started":1700000000000}}
+{"type":"session.step.first-token","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.reasoning.started","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0,"native":{"reasoningField":"reasoning_content"}}}
+{"type":"session.reasoning.delta","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0,"delta":"Thinking first."}}
+{"type":"session.text.started","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0}}
+{"type":"session.reasoning.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0,"text":"Thinking first.","native":{"reasoningField":"reasoning_content"}}}
+{"type":"session.text.delta","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0,"delta":"The fixture answer"}}
+{"type":"session.text.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","ordinal":0,"text":"The fixture answer"}}
+{"type":"session.step.streamed","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1"}}
+{"type":"session.step.ended","data":{"sessionID":"ses_fixture","assistantMessageID":"msg_asst_1","finish":"stop","rawFinish":"stop","tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}},"cost":0}}
+{"type":"session.usage.updated","data":{"sessionID":"ses_fixture","cost":0,"tokens":{"input":14,"output":5,"reasoning":0,"cache":{"read":0,"write":0}}}}
+{"type":"session.execution.succeeded","data":{"sessionID":"ses_fixture"}}

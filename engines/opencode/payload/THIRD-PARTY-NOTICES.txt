@@ -1,0 +1,54 @@
+Third-Party Software Notices and Licenses
+=========================================
+
+This package redistributes the official OpenCode CLI 2.5.1 Linux binaries (amd64 and arm64)
+together with the OntoPlato OpenCode execution engine adapter. The pinned upstream release
+URLs and SHA-256 checksums are recorded in sources.lock.
+
+- OpenCode CLI 2.5.1 and embedded @opencode/pty 0.6.0
+  https://github.com/anomalyco/opencode/releases/tag/v2.5.1
+  License: UPSTREAM-LICENSE
+
+- Bun 1.4.4 runtime and statically linked components embedded in OpenCode CLI 2.5.1
+  https://github.com/oven-sh/bun/blob/bun-v1.4.4/LICENSE.md
+  License: UPSTREAM-BUN-LICENSE
+
+- ripgrep 16.0.0 embedded in OpenCode CLI 2.5.1 (Unlicense OR MIT)
+  https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0
+  Licenses: licenses/ripgrep-16.0.0-MIT.txt, licenses/ripgrep-16.0.0-UNLICENSE.txt
+
+- @parcel/watcher native addon embedded in OpenCode CLI 2.5.1 (MIT)
+  https://github.com/parcel-bundler/watcher
+  License: licenses/parcel-watcher-MIT.txt
+
+- @number0/iroh 1.2.0 native addon embedded in OpenCode CLI 2.5.1 (MIT OR Apache-2.0)
+  https://github.com/n0-computer/iroh-ffi
+  Licenses: licenses/iroh-1.2.0-MIT.txt, licenses/iroh-1.2.0-APACHE.txt
+
+- @opentui/core 0.9.13 native library embedded in OpenCode CLI 2.5.1 (MIT)
+  https://github.com/anomalyco/opentui/tree/v0.9.13
+  License: licenses/opentui-0.9.13-MIT.txt
+
+- @ff-labs/fff-bun 0.10.5 native library embedded in OpenCode CLI 2.5.1 (MIT)
+  https://github.com/dmtrKovalenko/fff
+  License: licenses/fff-0.10.5-MIT.txt
+
+- bun-pty 0.4.11 native library embedded in OpenCode CLI 2.5.1 (MIT)
+  https://github.com/sursatech/bun-pty
+  License: licenses/bun-pty-0.4.11-MIT.txt
+
+- @silvia-odwyer/photon-node 0.3.4 WebAssembly module embedded in OpenCode CLI 2.5.1 (Apache-2.0)
+  https://github.com/silvia-odwyer/photon
+  License: licenses/photon-0.3.4-APACHE.txt
+
+- web-tree-sitter 0.25.10 WebAssembly runtime embedded in OpenCode CLI 2.5.1 (MIT)
+  https://github.com/tree-sitter/tree-sitter/tree/v0.25.10
+  License: licenses/web-tree-sitter-0.25.10-MIT.txt
+
+- tree-sitter-javascript, tree-sitter-typescript, tree-sitter-markdown, and tree-sitter-zig
+  parser WASMs embedded in OpenCode CLI 2.5.1 (MIT)
+  Licenses:
+    licenses/tree-sitter-javascript-MIT.txt
+    licenses/tree-sitter-typescript-MIT.txt
+    licenses/tree-sitter-markdown-MIT.txt
+    licenses/tree-sitter-zig-MIT.txt

@@ -1,0 +1,16 @@
+{
+  "id": "ontoplato:execution-engine-adapter:opencode",
+  "kind": "execution-engine-adapter",
+  "version": "2.5.1",
+  "platformRange": "^5.0.0",
+  "title": "OpenCode",
+  "description": "Official OpenCode CLI 2.5.1 execution engine adapter for OntoPlato (Linux amd64 and arm64).",
+  "provides": [
+    "opencode"
+  ],
+  "inputs": [],
+  "maintainer": {
+    "name": "OntoPlato",
+    "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "packages": [
+    {
+      "id": "ontoplato:execution-engine-adapter:opencode",
+      "version": "2.5.1",
+      "marketJson": "market/assemblies/execution-engine-adapter/ontoplato/opencode/2.5.1/market.json",
+      "assembleScript": "engines/opencode/assemble.sh"
+    }
+  ]
+}

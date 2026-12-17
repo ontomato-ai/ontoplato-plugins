@@ -1,0 +1,9 @@
+{
+  "apiVersion": 1,
+  "engineId": "opencode",
+  "displayName": "OpenCode",
+  "architectures": [
+    "amd64",
+    "arm64"
+  ]
+}
