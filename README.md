@@ -145,7 +145,7 @@ All paths under `market/` are protected by `.github/CODEOWNERS` and must be merg
 
 ### Publishing a Package
 
-> Note: Currently `application` and `component-package` pass original-format validation in `market-cli`. Other kinds are rejected until their respective owners connect to the market.
+> Note: Currently `application`, `component-package`, `skill`, `identity-plugin`, and `data-adapter` pass original-format validation in `market-cli`. Execution engine adapters (`execution-engine-adapter`) will be enabled once their runtime owner lands.
 
 1. Add a new directory under `market/packages/` (for example `market/packages/application/<publisher>/<name>/<version>/` containing only `package.zip`, or `market/packages/component-package/<publisher>/<name>/<version>/` containing only `market.json` and `payload.zip` / `payload/`).
 2. Open a pull request to `main`. The `Validate market packages` job in `CI` runs `market-cli stage` against the current official public index (validating packages, original formats, `changes.json`, and dependencies across the complete candidate index) without publishing anything. Public CI does not read the private repository.
