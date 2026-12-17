@@ -25,6 +25,132 @@
           "archived": false
         }
       ]
+    },
+    {
+      "id": "ontoplato:data-adapter:dm",
+      "kind": "data-adapter",
+      "maintainer": {
+        "name": "OntoPlato",
+        "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "platformRange": "^5.0.0",
+          "title": "Dameng (DM) Data Adapter",
+          "description": "Official Dameng (DM) external data adapter for OntoPlato with bundled DmJdbcDriver18 runtime driver.",
+          "provides": [
+            "dm"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-20c72cc44fbd544f19191bb9e3bb29b2120a905c656f7fdb8bab37b284996384/package.zip",
+            "sha256": "sha256:9df3a7fa7e888768c21e31d2df6e4b85bb09ae10567ce990fb570ffb85842756"
+          },
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "ontoplato:data-adapter:db2",
+      "kind": "data-adapter",
+      "maintainer": {
+        "name": "OntoPlato",
+        "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "platformRange": "^5.0.0",
+          "title": "IBM DB2 Data Adapter",
+          "description": "Official IBM DB2 external data adapter for OntoPlato with bundled IBM JCC runtime driver.",
+          "provides": [
+            "db2"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-f52a952a0480d76c17c4326c0f4f387e1ac63dbf950173efef647a06b44bf98d/package.zip",
+            "sha256": "sha256:84a57ebbe0b13573f7e16ef6df2f3e0b1c8ef436492efeba0a24ad476c241a7d"
+          },
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "ontoplato:data-adapter:oracle",
+      "kind": "data-adapter",
+      "maintainer": {
+        "name": "OntoPlato",
+        "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "platformRange": "^5.0.0",
+          "title": "Oracle Data Adapter",
+          "description": "Official Oracle Database external data adapter for OntoPlato with bundled Oracle JDBC runtime driver.",
+          "provides": [
+            "oracle"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-8b660f3776e6e50e2827becc8a99bdc52fe962781fb6c3f4eff689cb1337f1c0/package.zip",
+            "sha256": "sha256:97d640f18de0c777f624bbd9875208efc41bf0c19a005146495797ab5ad272e6"
+          },
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "ontoplato:identity-plugin:standard-ldap",
+      "kind": "identity-plugin",
+      "maintainer": {
+        "name": "OntoPlato",
+        "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "platformRange": "^5.0.0",
+          "title": "Enterprise LDAP",
+          "description": "Official standard LDAP/LDAPS password authentication identity plugin for OntoPlato (pure JDK JNDI).",
+          "provides": [
+            "password"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-8f8d321b6b033b72e220f05221e26cd94233720b8f2cb8590140894553f6d0e3/package.zip",
+            "sha256": "sha256:f265ed9cf9ed5949f90606675ca3882b1ed4ffa636fe00ced53e70f533b123ec"
+          },
+          "archived": false
+        }
+      ]
+    },
+    {
+      "id": "ontoplato:identity-plugin:wecom",
+      "kind": "identity-plugin",
+      "maintainer": {
+        "name": "OntoPlato",
+        "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "platformRange": "^5.0.0",
+          "title": "WeCom",
+          "description": "Official WeCom (Enterprise WeChat) self-built app identity plugin for OntoPlato supporting redirect SSO and directory synchronization.",
+          "provides": [
+            "redirect",
+            "directory"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-3f98805bc4344999c3deb9b700fc833cda863a49f7de4f6f70add60e36b0a2cc/package.zip",
+            "sha256": "sha256:d20811985f3deb1e86c4290eebc86d431880159a006f33e436a4890cc7a182e5"
+          },
+          "archived": false
+        }
+      ]
     }
   ]
 }
