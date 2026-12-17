@@ -145,7 +145,7 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 ### 上架市场包
 
-> 说明：当前 `market-cli` 仅对 `application` 和 `component-package` 开放原格式校验，其余类型待各自属主接入后再开放上架。
+> 说明：当前 `market-cli` 已对 `application`、`component-package`、`skill`、`identity-plugin` 和 `data-adapter` 五类成果开放原格式校验；执行引擎适配器（`execution-engine-adapter`）待其运行时属主接入后开放上架。
 
 1. 在 `market/packages/` 下新建版本目录：应用放入 `package.zip`（例如 `market/packages/application/<publisher>/<name>/<version>/package.zip`），组件包放入 `market.json` 与 `payload.zip`（或 `payload/`）。
 2. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `market-cli stage` 对照当时的正式公开索引校验待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。公开 CI 不读取私有仓。
