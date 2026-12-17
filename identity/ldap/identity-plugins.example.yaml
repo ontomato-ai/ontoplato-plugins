@@ -1,0 +1,26 @@
+# Copy into backend_data/identity-plugins.yaml and set ONTOMATO_IDENTITY_PLUGINS_CONFIG.
+# Store LDAP_BIND_PASSWORD in the deployment .env file.
+plugins:
+  - id: standard-ldap
+    enabled: true
+    order: 10
+    allowedCapabilities: [password]
+    authPolicy:
+      autoProvision: false
+      provisionDomainIds: []
+      provisionRoleNames: []
+      allowedDomains: []
+    timeoutsMs:
+      create: 5000
+      password: 5000
+    settings:
+      url: ldaps://directory.example.com:636
+      searchBase: dc=example,dc=com
+      searchFilter: "(uid=${username})"
+      bindDn: uid=reader,ou=service,dc=example,dc=com
+      bindPassword: "${LDAP_BIND_PASSWORD}"
+      displayNameAttr: cn
+      emailAttr: mail
+      connectTimeoutMs: 5000
+      readTimeoutMs: 5000
+      tlsRejectUnauthorized: true

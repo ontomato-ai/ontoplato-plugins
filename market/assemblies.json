@@ -5,6 +5,51 @@
       "version": "2.5.1",
       "marketJson": "market/assemblies/execution-engine-adapter/ontoplato/opencode/2.5.1/market.json",
       "assembleScript": "engines/opencode/assemble.sh"
+    },
+    {
+      "id": "ontoplato:data-adapter:dm",
+      "version": "1.0.1",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/dm/1.0.1/market.json",
+      "assembleScript": "scripts/assemble-java-plugin.sh",
+      "args": [
+        "dm"
+      ]
+    },
+    {
+      "id": "ontoplato:data-adapter:db2",
+      "version": "1.0.1",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/db2/1.0.1/market.json",
+      "assembleScript": "scripts/assemble-java-plugin.sh",
+      "args": [
+        "db2"
+      ]
+    },
+    {
+      "id": "ontoplato:data-adapter:oracle",
+      "version": "1.0.1",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/oracle/1.0.1/market.json",
+      "assembleScript": "scripts/assemble-java-plugin.sh",
+      "args": [
+        "oracle"
+      ]
+    },
+    {
+      "id": "ontoplato:identity-plugin:standard-ldap",
+      "version": "1.0.0",
+      "marketJson": "market/assemblies/identity-plugin/ontoplato/standard-ldap/1.0.0/market.json",
+      "assembleScript": "scripts/assemble-java-plugin.sh",
+      "args": [
+        "ldap"
+      ]
+    },
+    {
+      "id": "ontoplato:identity-plugin:wecom",
+      "version": "1.0.1",
+      "marketJson": "market/assemblies/identity-plugin/ontoplato/wecom/1.0.1/market.json",
+      "assembleScript": "scripts/assemble-java-plugin.sh",
+      "args": [
+        "wecom"
+      ]
     }
   ]
 }

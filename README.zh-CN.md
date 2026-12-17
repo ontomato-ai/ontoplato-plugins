@@ -153,12 +153,25 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 - **公开索引地址**：`https://raw.githubusercontent.com/ontomato-ai/ontoplato-plugins/market-index/index.json`
 - **制品基址**：`https://github.com/ontomato-ai/ontoplato-plugins/releases/download/`（每个版本发布在 `market-<key>/package.zip`）
 
+### 公开市场官方插件包
+
+公开市场现已直接提供本仓库全部官方插件的完整可安装包（通过 `market/assemblies.json` 按需装配，含数据适配器厂商 JDBC 驱动、身份插件运行时依赖 JAR 及 `identity-plugins.example.yaml` 配置示例）：
+
+| 包标识 | 类型 | 版本 | 提供的能力 / 标识 |
+| --- | --- | --- | --- |
+| `ontoplato:data-adapter:dm` | `data-adapter` | `1.0.1` | `dm` |
+| `ontoplato:data-adapter:db2` | `data-adapter` | `1.0.1` | `db2` |
+| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.0.1` | `oracle` |
+| `ontoplato:identity-plugin:standard-ldap` | `identity-plugin` | `1.0.0` | `password` |
+| `ontoplato:identity-plugin:wecom` | `identity-plugin` | `1.0.1` | `redirect`、`directory` |
+| `ontoplato:execution-engine-adapter:opencode` | `execution-engine-adapter` | `2.5.1` | `opencode` |
+
 ### 目录约定
 
 - `market/packages/<任意目录>/`：单个静态市场包版本的源文件目录（建议按 `market/packages/<kind>/<publisher>/<name>/<version>/` 组织），每一类包只保留一种提交形状：
   - **通用应用（`application`）**：目录内**只放 `package.zip`**（即从 OntoPlato 应用广场直接导出的应用包，已内含 `ontoplato-market.json`），**不再另写 `market.json`**。`market-cli stage` 直接读取包内原有统一清单，按本仓来源写入 `sourceLevel: "public"` 并重算 `checksum`。
   - **组件包（`component-package`）**、**技能（`skill`）**、**身份插件（`identity-plugin`）**、**数据适配器（`data-adapter`）**与**执行引擎适配器（`execution-engine-adapter`）**（原生格式不含 `ontoplato-market.json` 的类型）：目录内只放 `market.json`（不填写 `sourceLevel` 和 `checksum`）与原格式载荷 `payload.zip` 或 `payload/`（二者只能选其一，且载荷内不得嵌入 `ontoplato-market.json`）。
-- `market/assemblies.json` 与 `market/assemblies/`：按需装配型市场包登记清单与 `market.json` 声明（例如包含大型上游双架构二进制的执行引擎适配器，避免将数百 MiB 二进制提交进 git）。`scripts/market.sh` 会先将 `market/packages/` 复制到临时工作目录，并**仅对尚未在 `market-index` 发布的 `id@version`** 执行 `assembleScript` 装配载荷，后续不改该包的 PR 与发布零下载耗时。
+- `market/assemblies.json` 与 `market/assemblies/`：按需装配型市场包登记清单与 `market.json` 声明（覆盖含大型上游双架构二进制的执行引擎适配器，以及含厂商 JDBC 驱动或运行时依赖 JAR 的官方 Java 数据适配器与身份认证插件，避免将二进制与第三方 JAR 提交进 git）。`scripts/market.sh` 会先将 `market/packages/` 复制到临时工作目录，并**仅对尚未在 `market-index` 发布的 `id@version`** 执行 `assembleScript` 装配载荷，后续不改该包的 PR 与发布零下载耗时。
 - `market/changes.json`：目录级的维护人变更与版本归档清单，由 `market-cli stage` 统一校验并应用。
 - `market/product-ref`：市场校验与发布所使用的 OntoPlato 固定产品 ref（完整提交 SHA 或 tag，不得使用分支名）。
 
@@ -170,7 +183,7 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 1. 在 `market/packages/` 下新建静态版本目录（应用放入 `package.zip`，其他类型放入 `market.json` 与 `payload.zip` 或 `payload/`）；或对包含大型上游二进制的包，在 `market/assemblies.json` 中登记坐标、在 `market/assemblies/` 下放置 `market.json` 并在 `engines/` 下提供装配脚本。
 2. 向 `main` 提 PR。`CI` 中的 `Validate market packages` 任务（仅持只读权限）会按 `market/product-ref` 调用 `scripts/market.sh validate`（按需装配尚未发布的 `assemblies.json` 条目至临时目录并运行 `market-cli stage`），对照当时的正式公开索引校验待发布包、原格式、`changes.json` 及完整新索引上的依赖，只输出结果，不发布制品。公开 CI 不读取私有仓。
-3. 审核合入 `main` 后，当 `market/**` 或 `engines/**` 有改动时触发 `Publish Market` 工作流并串行执行：
+3. 审核合入 `main` 后，当 `market/**`、`engines/**`、`adapters/**`、`identity/**` 或市场/装配脚本有改动时触发 `Publish Market` 工作流并串行执行：
    1. 取上一份正式索引，按需装配 `market/assemblies.json` 中尚未发布的版本，并调用 `market-cli stage` 一次性对仓库里有、正式索引里没有的坐标出包校验，应用 `market/changes.json` 并在完整新索引上规划依赖；
    2. 从已审核的提交创建受保护的 `market-<key>` 标签；
    3. 创建草稿 Release，上传 `package.zip`，再正式发布（受 Release immutability 锁定）；
@@ -222,7 +235,7 @@ PR 阶段由 CI 对照正式索引校验 `market/changes.json`；合入 `main` �
 ## 版本管理与 CI / Release
 
 - **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`），产品接口一有破坏性改动就能发现。PR 同时运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
-- **市场发布**：当向 `main` 的推送改动了 `market/**` 或 `engines/**` 时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），按需装配并发布尚未进入正式索引的市场包，并将 `market/changes.json` 应用到 `market-index`。
+- **市场发布**：当向 `main` 的推送改动了 `market/**`、`engines/**`、`adapters/**`、`identity/**` 或市场/装配脚本时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），按需装配并发布尚未进入正式索引的市场包，并将 `market/changes.json` 应用到 `market-index`。
 - **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 
 ## 开源协议
