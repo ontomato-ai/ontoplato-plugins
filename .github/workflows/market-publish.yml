@@ -7,6 +7,8 @@ on:
     paths:
       - "market/**"
       - "engines/**"
+      - "scripts/market.sh"
+      - ".github/workflows/market-publish.yml"
 
 permissions:
   contents: write

@@ -2,9 +2,10 @@
 # Assemble the complete dual-arch (Linux amd64 + arm64) OpenCode execution engine adapter payload.
 #
 # Usage:
-#   bash engines/opencode/assemble.sh <destination-payload-dir>
+#   bash engines/opencode/assemble.sh [--expected-version <version>] <destination-payload-dir>
 #
 # Optional environment variables:
+#   EXPECTED_VERSION         Expected package version; every entry in sources.lock must match.
 #   OPENCODE_CACHE_DIR       Directory containing pre-downloaded verified tarballs
 #                            (matched by archive filename or SHA-256 digest).
 #   GITHUB_DOWNLOAD_PROXIES  Space-separated URL prefixes tried before GitHub itself.
@@ -13,15 +14,80 @@ set -euo pipefail
 
 export COPYFILE_DISABLE=1
 
-if [[ $# -ne 1 || -z "${1:-}" ]]; then
-  echo "Usage: bash engines/opencode/assemble.sh <destination-payload-dir>" >&2
+EXPECTED_VERSION_ARG="${EXPECTED_VERSION:-}"
+DEST_DIR=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --expected-version)
+      EXPECTED_VERSION_ARG="${2:?--expected-version requires a version}"
+      shift 2
+      ;;
+    --expected-version=*)
+      EXPECTED_VERSION_ARG="${1#--expected-version=}"
+      shift
+      ;;
+    -*)
+      echo "[error] Unknown option: $1" >&2
+      exit 1
+      ;;
+    *)
+      if [[ -n "$DEST_DIR" ]]; then
+        echo "Usage: bash engines/opencode/assemble.sh [--expected-version <version>] <destination-payload-dir>" >&2
+        exit 1
+      fi
+      DEST_DIR="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$DEST_DIR" ]]; then
+  echo "Usage: bash engines/opencode/assemble.sh [--expected-version <version>] <destination-payload-dir>" >&2
   exit 1
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PAYLOAD_SRC="$SCRIPT_DIR/payload"
 SOURCES_LOCK="$SCRIPT_DIR/sources.lock"
-DEST_DIR="$1"
+
+validate_sources_lock() {
+  local seen_amd64=0
+  local seen_arm64=0
+  local lock_version=""
+  while read -r arch version sha url extra; do
+    [[ -z "${arch:-}" || "${arch#\#}" != "$arch" ]] && continue
+    if [[ -z "${version:-}" || -z "${sha:-}" || -z "${url:-}" || -n "${extra:-}" ]]; then
+      echo "[error] Malformed line in $SOURCES_LOCK for architecture '${arch}'" >&2
+      exit 1
+    fi
+    if [[ "$arch" != "amd64" && "$arch" != "arm64" ]]; then
+      echo "[error] Unsupported architecture in $SOURCES_LOCK: $arch" >&2
+      exit 1
+    fi
+    if [[ -n "$EXPECTED_VERSION_ARG" && "$version" != "$EXPECTED_VERSION_ARG" ]]; then
+      echo "[error] Version mismatch in $SOURCES_LOCK for ${arch}: found ${version}, expected ${EXPECTED_VERSION_ARG}" >&2
+      exit 1
+    fi
+    if [[ -n "$lock_version" && "$version" != "$lock_version" ]]; then
+      echo "[error] Inconsistent versions in $SOURCES_LOCK: ${lock_version} vs ${version}" >&2
+      exit 1
+    fi
+    lock_version="$version"
+    if [[ "$arch" == "amd64" ]]; then
+      seen_amd64=$((seen_amd64 + 1))
+    else
+      seen_arm64=$((seen_arm64 + 1))
+    fi
+  done < "$SOURCES_LOCK"
+
+  if [[ "$seen_amd64" -ne 1 || "$seen_arm64" -ne 1 ]]; then
+    echo "[error] Expected exactly one amd64 and one arm64 entry in $SOURCES_LOCK (found amd64=${seen_amd64}, arm64=${seen_arm64})" >&2
+    exit 1
+  fi
+}
+
+validate_sources_lock
 
 if [[ -e "$DEST_DIR" ]]; then
   if [[ ! -d "$DEST_DIR" ]]; then

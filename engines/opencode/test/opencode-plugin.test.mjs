@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +8,9 @@ import { createInterface } from "node:readline";
 import { Duplex, PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 import createOpenCodePlugin, { resolveArchitecture } from "../payload/index.mjs";
 import { describeOpenCodeTool, OPENCODE_NATIVE_TOOLS, OpenCodeEvents } from "../payload/events.mjs";
@@ -1034,6 +1037,35 @@ const { readFile, unlink } = require("node:fs/promises");
       assert.deepEqual(stateEntries, ["xdg-data"]);
     } finally {
       await unlockTree(engineDir);
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects assemble.sh when EXPECTED_VERSION or --expected-version does not match sources.lock", async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), "opencode-assemble-ver-"));
+    const dest = join(tempRoot, "payload");
+    const assembleScript = join(ENGINE_ROOT, "assemble.sh");
+    try {
+      await assert.rejects(
+        () => execFileAsync("bash", [assembleScript, "--expected-version", "2.5.2", dest]),
+        (err) => {
+          assert.notEqual(err.code, 0);
+          assert.match(String(err.stderr), /Version mismatch in .*sources\.lock.*found 2\.5\.1, expected 2\.5\.2/u);
+          return true;
+        },
+      );
+      await assert.rejects(
+        () =>
+          execFileAsync("bash", [assembleScript, dest], {
+            env: { ...process.env, EXPECTED_VERSION: "9.9.9" },
+          }),
+        (err) => {
+          assert.notEqual(err.code, 0);
+          assert.match(String(err.stderr), /Version mismatch in .*sources\.lock.*found 2\.5\.1, expected 9\.9\.9/u);
+          return true;
+        },
+      );
+    } finally {
       await rm(tempRoot, { recursive: true, force: true });
     }
   });

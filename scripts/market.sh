@@ -211,7 +211,7 @@ NODE
     mkdir -p "$pkg_dir"
     cp "$REPO_ROOT/$market_json" "$pkg_dir/market.json"
     echo "=== Assembling ${id}@${version} via ${assemble_script} ==="
-    bash "$REPO_ROOT/$assemble_script" "$pkg_dir/payload"
+    EXPECTED_VERSION="$version" bash "$REPO_ROOT/$assemble_script" "$pkg_dir/payload"
     if [[ ! -d "$pkg_dir/payload" || -z "$(ls -A "$pkg_dir/payload" 2>/dev/null)" ]]; then
       echo "[error] Assembly script did not produce a non-empty payload directory for ${id}@${version}" >&2
       exit 1
@@ -240,6 +240,69 @@ run_validate() {
   echo "=== Market validation succeeded (candidate index not published) ==="
 }
 
+ensure_release_tag() {
+  local tag="$1"
+  local commit_sha="$2"
+  local remote_tag
+  remote_tag="$(timeout "$HTTP_MAX_TIME" git -C "$REPO_ROOT" \
+    -c http.lowSpeedLimit=1024 \
+    -c "http.lowSpeedTime=${HTTP_CONNECT_TIMEOUT}" \
+    ls-remote --tags origin "refs/tags/${tag}")"
+  if [[ -n "$remote_tag" ]]; then
+    echo "=== Tag ${tag} already exists on origin; reusing existing tag ==="
+    return
+  fi
+
+  echo "=== Tagging ${tag} at ${commit_sha} ==="
+  if git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+    git -C "$REPO_ROOT" tag -f "$tag" "$commit_sha"
+  else
+    git -C "$REPO_ROOT" tag "$tag" "$commit_sha"
+  fi
+  git -C "$REPO_ROOT" push origin "refs/tags/${tag}"
+}
+
+ensure_published_release() {
+  local tag="$1"
+  local id="$2"
+  local version="$3"
+  local pkg_zip="$4"
+  local commit_sha="$5"
+  local err_file="$6"
+  local release_json=""
+
+  if release_json="$(gh release view "$tag" --repo "$REPO_SLUG" --json isDraft,assets 2>"$err_file")"; then
+    local is_draft
+    is_draft="$(node -e 'process.stdout.write(String(Boolean(JSON.parse(process.argv[1]).isDraft)))' "$release_json")"
+    if [[ "$is_draft" == "true" ]]; then
+      echo "=== Resuming draft Release ${tag} for ${id}@${version} ==="
+      gh release upload "$tag" "$pkg_zip" --repo "$REPO_SLUG" --clobber
+      gh release edit "$tag" --repo "$REPO_SLUG" --draft=false --latest=false
+    else
+      echo "=== Release ${tag} for ${id}@${version} is already published; skipping upload and verifying download ==="
+    fi
+    return
+  fi
+
+  local err_text
+  err_text="$(cat "$err_file")"
+  if [[ "$err_text" != *"release not found"* && "$err_text" != *"Not Found"* ]]; then
+    echo "[error] Failed to inspect Release ${tag}: ${err_text}" >&2
+    exit 1
+  fi
+
+  echo "=== Creating and publishing Release ${tag} for ${id}@${version} ==="
+  gh release create "$tag" \
+    --repo "$REPO_SLUG" \
+    --draft \
+    --verify-tag \
+    --latest=false \
+    --title "${id}@${version}" \
+    --notes "Public OntoPlato market artifact for \`${id}@${version}\` (commit \`${commit_sha}\`)."
+  gh release upload "$tag" "$pkg_zip" --repo "$REPO_SLUG" --clobber
+  gh release edit "$tag" --repo "$REPO_SLUG" --draft=false --latest=false
+}
+
 run_publish() {
   if [[ -z "$COMMIT_SHA" ]]; then
     echo "[error] publish requires --commit <sha>" >&2
@@ -262,25 +325,14 @@ run_publish() {
     local tag="${artifact_path%%/*}"
     local pkg_zip="$WORK_DIR/staged/artifacts/${artifact_path}"
 
-    echo "=== Tagging ${tag} at ${COMMIT_SHA} ==="
-    git -C "$REPO_ROOT" tag "$tag" "$COMMIT_SHA"
-    git -C "$REPO_ROOT" push origin "refs/tags/${tag}"
-
-    echo "=== Creating and publishing Release ${tag} for ${id}@${version} ==="
-    gh release create "$tag" \
-      --repo "$REPO_SLUG" \
-      --draft \
-      --verify-tag \
-      --latest=false \
-      --title "${id}@${version}" \
-      --notes "Public OntoPlato market artifact for \`${id}@${version}\` (commit \`${COMMIT_SHA}\`)."
-    gh release upload "$tag" "$pkg_zip" --repo "$REPO_SLUG"
-    gh release edit "$tag" --repo "$REPO_SLUG" --draft=false --latest=false
+    ensure_release_tag "$tag" "$COMMIT_SHA"
+    ensure_published_release "$tag" "$id" "$version" "$pkg_zip" "$COMMIT_SHA" "$WORK_DIR/release-view-${rel_idx}.err"
 
     local download_url="https://github.com/${REPO_SLUG}/releases/download/${artifact_path}"
     local downloaded_zip="$WORK_DIR/downloaded-${rel_idx}.zip"
     echo "=== curl GET ${download_url} ==="
     curl -fsSL \
+      --retry 3 --retry-delay 2 \
       --connect-timeout "$HTTP_CONNECT_TIMEOUT" \
       --max-time "$HTTP_MAX_TIME" \
       "$download_url" -o "$downloaded_zip"
