@@ -41,12 +41,12 @@ function hostSortToolDeclarations(tools) {
   return [...tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+/** Matches OntoPlato's `ExternalHarnessPluginContext` in `packages/agent-runtime/src/adapters/contract.ts`. */
 function makeHostContext(overrides = {}) {
   return {
     apiVersion: 1,
     hostDir: PAYLOAD_SRC_DIR,
     sandboxDir: "/opt/ontoplato-engine",
-    architecture: "amd64",
     errors: {
       NativeSessionMissing: HostNativeSessionMissing,
       NativeSessionRebuildRequired: HostNativeSessionRebuildRequired,
@@ -57,6 +57,23 @@ function makeHostContext(overrides = {}) {
     },
     ...overrides,
   };
+}
+
+async function withProcessArch(arch, fn) {
+  const original = Object.getOwnPropertyDescriptor(process, "arch");
+  Object.defineProperty(process, "arch", {
+    value: arch,
+    configurable: true,
+    enumerable: true,
+    writable: false,
+  });
+  try {
+    return await fn();
+  } finally {
+    if (original) {
+      Object.defineProperty(process, "arch", original);
+    }
+  }
 }
 
 function loadFixture(name) {
@@ -284,14 +301,21 @@ describe("OpenCode external execution engine adapter", () => {
     assert.equal(licenseFiles.length, 14);
   });
 
-  it("validates factory context strictly and normalizes architectures", () => {
+  it("maps Node/OS/market architecture labels to dual-arch binary directories", () => {
     assert.equal(resolveArchitecture("amd64"), "amd64");
     assert.equal(resolveArchitecture("x64"), "amd64");
+    assert.equal(resolveArchitecture("  X64 "), "amd64");
     assert.equal(resolveArchitecture("arm64"), "arm64");
     assert.equal(resolveArchitecture("aarch64"), "arm64");
     assert.equal(resolveArchitecture("riscv64"), null);
     assert.equal(resolveArchitecture(""), null);
     assert.equal(resolveArchitecture(null), null);
+    assert.equal(resolveArchitecture(undefined), null);
+  });
+
+  it("validates factory context strictly against ExternalHarnessPluginContext", () => {
+    const context = makeHostContext();
+    assert.deepEqual(Object.keys(context).sort(), ["apiVersion", "errors", "helpers", "hostDir", "sandboxDir"]);
 
     assert.throws(() => createOpenCodePlugin(null), TypeError);
     assert.throws(() => createOpenCodePlugin(makeHostContext({ apiVersion: 2 })), /apiVersion/i);
@@ -300,7 +324,7 @@ describe("OpenCode external execution engine adapter", () => {
     assert.throws(() => createOpenCodePlugin(makeHostContext({ errors: {} })), TypeError);
     assert.throws(() => createOpenCodePlugin(makeHostContext({ helpers: {} })), TypeError);
 
-    const plugin = createOpenCodePlugin(makeHostContext());
+    const plugin = createOpenCodePlugin(context);
     assert.equal(plugin.id, "opencode");
     assert.equal(plugin.displayName, "OpenCode");
     assert.equal(plugin.importsHistory, false);
@@ -314,46 +338,50 @@ describe("OpenCode external execution engine adapter", () => {
       const amd64Bin = join(tempDir, "bin/linux-amd64/opencode");
       const arm64Bin = join(tempDir, "bin/linux-arm64/opencode");
 
-      const missingAmd64 = createOpenCodePlugin(makeHostContext({ hostDir: tempDir, architecture: "amd64" }));
-      assert.strictEqual(await missingAmd64.installed(), false);
+      await withProcessArch("x64", async () => {
+        const amd64Plugin = createOpenCodePlugin(makeHostContext({ hostDir: tempDir }));
+        assert.strictEqual(await amd64Plugin.installed(), false);
 
-      // Non-executable regular file must return strict false.
-      await mkdir(join(tempDir, "bin/linux-amd64"), { recursive: true });
-      await writeFile(amd64Bin, "#!/bin/sh\necho ok\n", { mode: 0o644 });
-      await chmod(amd64Bin, 0o644);
-      assert.strictEqual(await missingAmd64.installed(), false);
+        // Non-executable regular file must return strict false.
+        await mkdir(join(tempDir, "bin/linux-amd64"), { recursive: true });
+        await writeFile(amd64Bin, "#!/bin/sh\necho ok\n", { mode: 0o644 });
+        await chmod(amd64Bin, 0o644);
+        assert.strictEqual(await amd64Plugin.installed(), false);
 
-      // Executable regular file returns strict true for amd64, still false for arm64.
-      await chmod(amd64Bin, 0o755);
-      assert.strictEqual(await missingAmd64.installed(), true);
+        // Executable regular file returns strict true for amd64, still false for arm64.
+        await chmod(amd64Bin, 0o755);
+        assert.strictEqual(await amd64Plugin.installed(), true);
+      });
 
-      const arm64Plugin = createOpenCodePlugin(makeHostContext({ hostDir: tempDir, architecture: "arm64" }));
-      assert.strictEqual(await arm64Plugin.installed(), false);
+      await withProcessArch("arm64", async () => {
+        const arm64Plugin = createOpenCodePlugin(makeHostContext({ hostDir: tempDir }));
+        assert.strictEqual(await arm64Plugin.installed(), false);
 
-      // Directory at binary path must return strict false.
-      await mkdir(arm64Bin, { recursive: true });
-      assert.strictEqual(await arm64Plugin.installed(), false);
-      await rm(arm64Bin, { recursive: true });
+        // Directory at binary path must return strict false.
+        await mkdir(arm64Bin, { recursive: true });
+        assert.strictEqual(await arm64Plugin.installed(), false);
+        await rm(arm64Bin, { recursive: true });
 
-      await writeFile(arm64Bin, "#!/bin/sh\necho arm64\n", { mode: 0o755 });
-      await chmod(arm64Bin, 0o755);
-      assert.strictEqual(await arm64Plugin.installed(), true);
+        await writeFile(arm64Bin, "#!/bin/sh\necho arm64\n", { mode: 0o755 });
+        await chmod(arm64Bin, 0o755);
+        assert.strictEqual(await arm64Plugin.installed(), true);
+      });
 
-      // Unsupported explicit architecture returns strict false and rejects open().
-      const unsupported = createOpenCodePlugin(makeHostContext({ hostDir: tempDir, architecture: "riscv64" }));
-      assert.strictEqual(await unsupported.installed(), false);
-      await assert.rejects(
-        () =>
-          unsupported.open({
-            signal: new AbortController().signal,
-          }),
-        /Unsupported OpenCode runtime architecture/i,
-      );
+      // Unsupported runtime architecture returns strict false and rejects open().
+      await withProcessArch("riscv64", async () => {
+        const unsupported = createOpenCodePlugin(makeHostContext({ hostDir: tempDir }));
+        assert.strictEqual(await unsupported.installed(), false);
+        await assert.rejects(
+          () =>
+            unsupported.open({
+              signal: new AbortController().signal,
+            }),
+          /Unsupported OpenCode runtime architecture/i,
+        );
+      });
 
-      // Omitted context.architecture falls back to process.arch (matching origin/develop manager.ts).
-      const hostContextNoArch = makeHostContext({ hostDir: tempDir });
-      delete hostContextNoArch.architecture;
-      const defaultArchPlugin = createOpenCodePlugin(hostContextNoArch);
+      // Default host process.arch uses strictly contract-shaped factory context.
+      const defaultArchPlugin = createOpenCodePlugin(makeHostContext({ hostDir: tempDir }));
       const expectedArch = resolveArchitecture(process.arch);
       assert.strictEqual(await defaultArchPlugin.installed(), expectedArch !== null);
     } finally {
@@ -362,50 +390,54 @@ describe("OpenCode external execution engine adapter", () => {
   });
 
   it("resolves /opt/ontoplato-engine sandbox paths per architecture and sorts tools with host helper", async () => {
-    for (const arch of ["amd64", "arm64"]) {
-      let sortCalls = 0;
-      const plugin = createOpenCodePlugin(
-        makeHostContext({
-          architecture: arch,
-          helpers: {
-            sortToolDeclarations(tools) {
-              sortCalls += 1;
-              return hostSortToolDeclarations(tools);
+    for (const [nodeArch, arch] of [
+      ["x64", "amd64"],
+      ["arm64", "arm64"],
+    ]) {
+      await withProcessArch(nodeArch, async () => {
+        let sortCalls = 0;
+        const plugin = createOpenCodePlugin(
+          makeHostContext({
+            helpers: {
+              sortToolDeclarations(tools) {
+                sortCalls += 1;
+                return hostSortToolDeclarations(tools);
+              },
+              toolSurfaceSignature: () => "sig",
             },
-            toolSurfaceSignature: () => "sig",
-          },
-        }),
-      );
-      const harness = createMockHarness(plugin, (call, reply) => {
-        if (call.method === "POST" && call.path === "/api/session") {
-          reply(200, { data: { id: `ses_${arch}` } });
-          return;
-        }
-        reply(404, { message: "not found" });
-      });
-
-      const session = await harness.open(null);
-      try {
-        assert.equal(session.engineRef, `ses_${arch}`);
-        assert.equal(session.steer, undefined);
-        assert.equal(sortCalls, 1);
-        assert.deepEqual(harness.spawnCalls, [
-          {
-            command: "/usr/local/bin/node",
-            args: ["/opt/ontoplato-engine/launch.mjs"],
-            env: {},
-          },
-        ]);
-        assert.equal(harness.initFrames.length, 1);
-        assert.equal(harness.initFrames[0].binary, `/opt/ontoplato-engine/bin/linux-${arch}/opencode`);
-        assert.equal(harness.initFrames[0].pluginDirectory, "/opt/ontoplato-engine/bridge-plugin");
-        assert.deepEqual(
-          harness.initFrames[0].tools.map((t) => t.name),
-          ["platform_probe", "z_tool"],
+          }),
         );
-      } finally {
-        await session.close();
-      }
+        const harness = createMockHarness(plugin, (call, reply) => {
+          if (call.method === "POST" && call.path === "/api/session") {
+            reply(200, { data: { id: `ses_${arch}` } });
+            return;
+          }
+          reply(404, { message: "not found" });
+        });
+
+        const session = await harness.open(null);
+        try {
+          assert.equal(session.engineRef, `ses_${arch}`);
+          assert.equal(session.steer, undefined);
+          assert.equal(sortCalls, 1);
+          assert.deepEqual(harness.spawnCalls, [
+            {
+              command: "/usr/local/bin/node",
+              args: ["/opt/ontoplato-engine/launch.mjs"],
+              env: {},
+            },
+          ]);
+          assert.equal(harness.initFrames.length, 1);
+          assert.equal(harness.initFrames[0].binary, `/opt/ontoplato-engine/bin/linux-${arch}/opencode`);
+          assert.equal(harness.initFrames[0].pluginDirectory, "/opt/ontoplato-engine/bridge-plugin");
+          assert.deepEqual(
+            harness.initFrames[0].tools.map((t) => t.name),
+            ["platform_probe", "z_tool"],
+          );
+        } finally {
+          await session.close();
+        }
+      });
     }
   });
 
@@ -919,7 +951,6 @@ const { readFile, unlink } = require("node:fs/promises");
         makeHostContext({
           hostDir: engineDir,
           sandboxDir: "/opt/ontoplato-engine",
-          architecture: arch,
         }),
       );
       assert.strictEqual(await plugin.installed(), true);
