@@ -22,6 +22,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>io.ontomato</groupId>
+            <artifactId>data-adapter-test-support</artifactId>
+            <version>${ontomato.core.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.ibm.db2</groupId>
             <artifactId>jcc</artifactId>
             <version>11.5.9.0</version>

@@ -41,6 +41,11 @@ public class Db2Adapter implements DataAdapter {
 	}
 
 	@Override
+	public boolean supportsInterfaceReads() {
+		return true;
+	}
+
+	@Override
 	public Connection openConnection() throws SQLException {
 		return DriverManager.getConnection(
 				connection.get("url"),
@@ -89,6 +94,7 @@ public class Db2Adapter implements DataAdapter {
 				}
 				classAttrTypeMap.put((String) classDef.get("className"), attrTypeMap);
 			}
+			SqlInterfaceReadCompiler.registerLogicalTypes(jsonRule, classAttrTypeMap);
 			@SuppressWarnings("unchecked")
 			Map<String, Object> relationship_rule = (Map<String, Object>) jsonRule.get("relationship_rule");
 
@@ -259,7 +265,11 @@ public class Db2Adapter implements DataAdapter {
 			JSONArray relationships = firstStep.getJSONObject("graph").getJSONArray("patterns").getJSONObject(0)
 					.getJSONArray("relationship");
 			KeyFieldGraphContract.requireSupported(relationships, "relationship");
-			if (relationships != null && relationships.size() > 0) {
+			if (relationships != null && relationships.size() > 0
+					&& SqlInterfaceReadCompiler.usesInterfaceRelationship(jsonRule, objects, relationships)) {
+				subSelectFrom = SqlInterfaceReadCompiler.interfaceRelationshipFrom(
+						jsonRule, objects, relationships, classAttrTypeMap, interfaceDialect());
+			} else if (relationships != null && relationships.size() > 0) {
 				Set<Integer> inJoinIdxs = new HashSet<>();
 				Set<Integer> inJoinRelIndexes = new HashSet<>();
 				List<String> innerJoinSqls = new ArrayList<>();
@@ -331,17 +341,46 @@ public class Db2Adapter implements DataAdapter {
 					subSelectFrom += innerJoinSql + "\n";
 				}
 			} else {
-				subSelectFrom = objects.getJSONObject(0).getString("class") + " as \""
-						+ objects.getJSONObject(0).getString("variable") + "\"";
+				JSONObject object = objects.getJSONObject(0);
+				subSelectFrom = SqlInterfaceReadCompiler.objectFrom(
+						jsonRule,
+						object.getString("class"),
+						object.getString("variable"),
+						SqlInterfaceReadCompiler.rowPermissions(object),
+						classAttrTypeMap,
+						interfaceDialect());
 			}
 
 			String subSelectSelect = "";
 			JSONArray outputFields = firstStep.getJSONObject("output").getJSONArray("fields");
+			Map<String, String> classByVariable = new HashMap<>();
+			for (String[] classAndAlias : idxMap.values()) {
+				classByVariable.put(classAndAlias[1], classAndAlias[0]);
+			}
+			Set<String> groupedFields = new HashSet<>();
+			if (firstStep.getJSONObject("output").getJSONObject("group_by") != null) {
+				JSONObject groupBy = firstStep.getJSONObject("output").getJSONObject("group_by");
+				if (groupBy.getJSONArray("fields") != null) {
+					for (Object value : groupBy.getJSONArray("fields")) {
+						JSONObject grouped = (JSONObject) value;
+						groupedFields.add(grouped.getString("variable") + "\0" + grouped.getString("field"));
+					}
+				}
+			}
 			for (int i = 0; i < outputFields.size(); i++) {
 				JSONObject field = outputFields.getJSONObject(i);
+				String variable = field.getString("variable");
+				String fieldName = field.getString("field");
+				if ((field.getString("function") == null || field.getString("function").isBlank())
+						&& !groupedFields.contains(variable + "\0" + fieldName)
+						&& !fieldName.startsWith("__ontomato_")
+						&& SqlInterfaceReadCompiler.isInterfaceAttribute(
+								jsonRule, classByVariable.get(variable), fieldName)) {
+					fieldName = "__ontomato_visible_" + fieldName;
+				}
 				String colSql = (field.getBoolean("distinct") != null && field.getBoolean("distinct") ? "distinct "
 						: "")
-						+ "\"" + field.getString("variable") + "\".\"" + field.getString("field") + "\"";
+						+ "\"" + variable + "\".\"" + fieldName + "\"";
 				if (field.getString("function") != null) {
 					colSql = field.getString("function") + "(" + colSql + ")";
 				}
@@ -607,6 +646,65 @@ public class Db2Adapter implements DataAdapter {
 	@Override
 	public String sandboxObjectId(String sandboxId, String objectId) {
 		return objectId;
+	}
+
+	private static String quotedIdentifier(String identifier) {
+		return "\"" + identifier.replace("\"", "\"\"") + "\"";
+	}
+
+	private static String stringLiteral(String value) {
+		return "'" + value.replace("'", "''") + "'";
+	}
+
+	private SqlInterfaceReadCompiler.Dialect interfaceDialect() {
+		return new SqlInterfaceReadCompiler.Dialect() {
+			@Override
+			public String quoteIdentifier(String identifier) {
+				return quotedIdentifier(identifier);
+			}
+
+			@Override
+			public String physicalIdentifier(String identifier) {
+				return quotedIdentifier(identifier);
+			}
+
+			@Override
+			public String tableName(String className) {
+				return className;
+			}
+
+			@Override
+			public String stringLiteral(String value) {
+				return Db2Adapter.stringLiteral(value);
+			}
+
+			@Override
+			public String booleanLiteral(Object value) {
+				return Boolean.TRUE.equals(value) ? "1" : "0";
+			}
+
+			@Override
+			public String nullLiteral(String type) {
+				return switch (type == null ? "" : type) {
+					case "varchar", "text", "vector" -> "cast(null as varchar(4000))";
+					case "int" -> "cast(null as integer)";
+					case "long" -> "cast(null as bigint)";
+					case "float", "double" -> "cast(null as double)";
+					case "boolean" -> "cast(null as smallint)";
+					case "date" -> "cast(null as date)";
+					case "datetime", "timestamp" -> "cast(null as timestamp)";
+					default -> "null";
+				};
+			}
+
+			@Override
+			public String junctionTable(OntologyRelation relation) {
+				throw new DslContractViolationException(
+						DslContractViolationException.Code.UNSUPPORTED_CONSTRUCT,
+						"relationship[" + relation.name() + "]",
+						"DB2 Interface relationships require a key-field relationship");
+			}
+		};
 	}
 
 	private UnsupportedDataAdapterOperationException unsupported(String operation) {

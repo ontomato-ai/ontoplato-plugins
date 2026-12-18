@@ -6,7 +6,7 @@
 # Steps:
 #   1. Shallow-fetch the target OntoPlato ref from https://github.com/ontomato-ai/OntoPlato
 #      and read required plugin API versions and core <revision>.
-#   2. Build and install io.ontomato:data-engine-core into the local Maven repository.
+#   2. Build and install the adapter public contracts and shared test support into the local Maven repository.
 #   3. Compile and run unit tests (fail fast if any test fails).
 #   4. Stage <out>/<plugin-id>/ (plugin JAR + any runtime dependency JARs) and archive
 #      <out>/<artifactId>-<version>-api<N>.tar.gz for offline deployment.
@@ -276,7 +276,9 @@ CORE_INSTALLED=0
 if [[ -n "${ONTOPLATO_CORE_STAMP_FILE:-}" && -f "$ONTOPLATO_CORE_STAMP_FILE" ]] \
   && [[ "$(cat "$ONTOPLATO_CORE_STAMP_FILE")" == "$CORE_STAMP_KEY" ]] \
   && [[ -f "$LOCAL_M2/io/ontomato/data-engine-core/$CORE_VERSION/data-engine-core-$CORE_VERSION.jar" ]] \
-  && [[ -f "$LOCAL_M2/io/ontomato/data-engine-core/$CORE_VERSION/data-engine-core-$CORE_VERSION.pom" ]]; then
+  && [[ -f "$LOCAL_M2/io/ontomato/data-engine-core/$CORE_VERSION/data-engine-core-$CORE_VERSION.pom" ]] \
+  && { [[ ! -d "$CORE_REPO/packages/data-adapter-test-support" ]] \
+    || [[ -f "$LOCAL_M2/io/ontomato/data-adapter-test-support/$CORE_VERSION/data-adapter-test-support-$CORE_VERSION.jar" ]]; }; then
   CORE_INSTALLED=1
 fi
 
@@ -284,11 +286,15 @@ if [[ "$CORE_INSTALLED" -eq 1 ]]; then
   echo "=== [2/4] Reusing installed data-engine-core (ref=$REF_LABEL@$RESOLVED_SHA, core=$CORE_VERSION, $API_SUMMARY) ==="
 else
   echo "=== [2/4] Installing data-engine-core (ref=$REF_LABEL@$RESOLVED_SHA, core=$CORE_VERSION, $API_SUMMARY) ==="
+  CORE_INSTALL_MODULES="packages/data-engine-core"
+  if [[ -d "$CORE_REPO/packages/data-adapter-test-support" ]]; then
+    CORE_INSTALL_MODULES="$CORE_INSTALL_MODULES,packages/data-adapter-test-support"
+  fi
   (
     cd "$CORE_REPO"
     "$MVN_BIN" -B -ntp ${MVN_SETTINGS_ARGS[@]+"${MVN_SETTINGS_ARGS[@]}"} \
       -Dmaven.repo.local="$LOCAL_M2" \
-      -pl packages/data-engine-core -am -DskipTests install
+      -pl "$CORE_INSTALL_MODULES" -am -DskipTests install
   )
 
   # OntoPlato uses CI-friendly ${revision}; expand the placeholder in installed POMs
@@ -302,6 +308,7 @@ ver = sys.argv[2]
 for rel in [
     f"io/ontomato/ontomato/{ver}/ontomato-{ver}.pom",
     f"io/ontomato/data-engine-core/{ver}/data-engine-core-{ver}.pom",
+    f"io/ontomato/data-adapter-test-support/{ver}/data-adapter-test-support-{ver}.pom",
 ]:
     pom = m2 / rel
     if pom.is_file():

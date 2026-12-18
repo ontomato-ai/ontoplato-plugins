@@ -205,6 +205,8 @@ class Db2AdapterConditionTest {
 		assertEquals("db2", provider.type());
 		assertEquals("DB2", provider.label());
 		assertTrue(provider.requiresJoinFields());
+		assertTrue(provider.supportsInterfaceReads());
 		assertEquals(List.of("url", "user", "password"), provider.connectionFields());
+		assertTrue(new Db2Adapter(null, null).supportsInterfaceReads());
 	}
 }

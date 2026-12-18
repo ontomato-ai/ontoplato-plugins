@@ -205,7 +205,9 @@ class OracleAdapterConditionTest {
 		assertEquals("oracle", provider.type());
 		assertEquals("Oracle", provider.label());
 		assertTrue(provider.requiresJoinFields());
+		assertTrue(provider.supportsInterfaceReads());
 		assertEquals(List.of("url", "user", "password"), provider.connectionFields());
+		assertTrue(new OracleAdapter(null, null).supportsInterfaceReads());
 	}
 
 	@Test

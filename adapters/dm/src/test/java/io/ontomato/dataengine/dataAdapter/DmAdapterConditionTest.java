@@ -205,6 +205,8 @@ class DmAdapterConditionTest {
 		assertEquals("dm", provider.type());
 		assertEquals("达梦", provider.label());
 		assertTrue(provider.requiresJoinFields());
+		assertTrue(provider.supportsInterfaceReads());
 		assertEquals(List.of("url", "user", "password"), provider.connectionFields());
+		assertTrue(new DmAdapter(null, null).supportsInterfaceReads());
 	}
 }
