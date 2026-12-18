@@ -1,14 +1,17 @@
 package io.ontomato.dataengine.dataAdapter;
 
 import java.sql.Connection;
-import java.sql.Date;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.text.SimpleDateFormat;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,13 +52,25 @@ public class OracleAdapter implements DataAdapter {
 	public String executeDsl(String queryJson, String sessionId, DslExecutionMode mode, List<String> generatedMqls) throws Exception {
 		JSONObject dsl = JSONArray.parseArray(queryJson).getJSONObject(0);
 		SqlDslChecks.requireSupported(dsl, OracleAdapter.class);
-		String sql = toSql(dsl, jsonRule);
+		DslRowLimit.Tracker rowLimit = new DslRowLimit.Tracker();
+		String sql = toSql(dsl, jsonRule, rowLimit);
 		generatedMqls.add(sql);
 		JSONArray data = executeSql(sql);
+		boolean truncated = rowLimit.defaulted() && data.size() > rowLimit.effectiveLimit();
+		if (truncated) {
+			data.remove(rowLimit.effectiveLimit());
+		}
 		JSONArray answers = new JSONArray();
 		JSONObject answer = new JSONObject();
 		answer.put("answer", data);
 		answer.put("mqls", generatedMqls);
+		if (truncated) {
+			answer.put(DslRowLimit.TRUNCATED, true);
+			answer.put(DslRowLimit.ROW_LIMIT, rowLimit.effectiveLimit());
+			answer.put(DslRowLimit.TRUNCATION_HINT, DslRowLimit.truncationHint(rowLimit.effectiveLimit()));
+			log.warn("[" + sessionId + "] DSL result truncated at the default row limit of "
+					+ rowLimit.effectiveLimit());
+		}
 		answers.add(answer);
 		return JSON.toJSONString(answers, Feature.WriteMapNullValue);
 	}
@@ -73,7 +88,7 @@ public class OracleAdapter implements DataAdapter {
 		return lists.size() == 1 ? lists.getFirst() : "(" + String.join(" or ", lists) + ")";
 	}
 
-	private String toSql(JSONObject dsl, Map<String, Object> jsonRule) throws Exception {
+	private String toSql(JSONObject dsl, Map<String, Object> jsonRule, DslRowLimit.Tracker rowLimit) throws Exception {
 		try {
 			@SuppressWarnings("unchecked")
 			List<Map<String, Object>> classDefs = (List<Map<String, Object>>) jsonRule.get("classDef");
@@ -252,6 +267,7 @@ public class OracleAdapter implements DataAdapter {
 			String subSelectFrom = "";
 			JSONArray relationships = firstStep.getJSONObject("graph").getJSONArray("patterns").getJSONObject(0)
 					.getJSONArray("relationship");
+			KeyFieldGraphContract.requireSupported(relationships, "relationship");
 			if (relationships != null && relationships.size() > 0) {
 				Set<Integer> inJoinIdxs = new HashSet<>();
 				Set<Integer> inJoinRelIndexes = new HashSet<>();
@@ -351,7 +367,7 @@ public class OracleAdapter implements DataAdapter {
 			if (steps.size() == 1) {
 				subSelectSql = appendGroupByHaving(firstStep, subSelectSql, null);
 				subSelectSql = appendOrderBy(firstStep, subSelectSql);
-				subSelectSql = appendOffsetFetch(firstStep, subSelectSql);
+				subSelectSql = appendOffsetFetch(firstStep, subSelectSql, rowLimit);
 				return subSelectSql;
 			} else {
 				JSONObject secondStep = steps.getJSONObject(1);
@@ -389,7 +405,7 @@ public class OracleAdapter implements DataAdapter {
 
 				sql = appendGroupByHaving(secondStep, sql, tmpClassAs);
 				sql = appendOrderBy(secondStep, sql);
-				sql = appendOffsetFetch(secondStep, sql);
+				sql = appendOffsetFetch(secondStep, sql, rowLimit);
 				return sql;
 			}
 		} catch (DslContractViolationException e) {
@@ -461,16 +477,21 @@ public class OracleAdapter implements DataAdapter {
 		return sql;
 	}
 
-	private String appendOffsetFetch(JSONObject step, String sql) {
-		if (step.getJSONObject("output").getJSONObject("limit") == null) {
-			return sql;
+	private String appendOffsetFetch(JSONObject step, String sql, DslRowLimit.Tracker rowLimit) {
+		JSONObject limit = step.getJSONObject("output").getJSONObject("limit");
+		int offset = 0;
+		int count;
+		if (limit == null) {
+			int cap = DslRowLimit.defaultRowLimit();
+			count = cap + 1;
+			rowLimit.terminalLimit(cap, true);
+		} else {
+			Integer requestedOffset = limit.getInteger("offset");
+			offset = requestedOffset == null ? 0 : requestedOffset;
+			count = limit.getInteger("count");
+			rowLimit.terminalLimit(count, false);
 		}
-		Integer offset = step.getJSONObject("output").getJSONObject("limit").getInteger("offset");
-		if (offset == null) {
-			offset = 0;
-		}
-		sql += "\noffset " + offset + " rows fetch next "
-				+ step.getJSONObject("output").getJSONObject("limit").getInteger("count") + " rows only";
+		sql += "\noffset " + offset + " rows fetch next " + count + " rows only";
 		return sql;
 	}
 
@@ -513,8 +534,39 @@ public class OracleAdapter implements DataAdapter {
 		}
 	}
 
+	private static final DateTimeFormatter TEMPORAL_TEXT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+	private static boolean isTemporalColumn(int sqlType) {
+		return sqlType == Types.DATE || sqlType == Types.TIME || sqlType == Types.TIMESTAMP
+				|| sqlType == Types.TIME_WITH_TIMEZONE || sqlType == Types.TIMESTAMP_WITH_TIMEZONE;
+	}
+
+	private static Object temporalValue(ResultSet rs, int i, int sqlType) throws SQLException {
+		try {
+			switch (sqlType) {
+				case Types.DATE: {
+					LocalDate value = rs.getObject(i, LocalDate.class);
+					return value == null ? null : value.toString();
+				}
+				case Types.TIME: {
+					LocalTime value = rs.getObject(i, LocalTime.class);
+					return value == null ? null : value.toString();
+				}
+				case Types.TIMESTAMP: {
+					LocalDateTime value = rs.getObject(i, LocalDateTime.class);
+					return value == null ? null : value.format(TEMPORAL_TEXT);
+				}
+				default: {
+					OffsetDateTime value = rs.getObject(i, OffsetDateTime.class);
+					return value == null ? null : value.toString();
+				}
+			}
+		} catch (SQLException e) {
+			return rs.getString(i);
+		}
+	}
+
 	private JSONArray executeSql(String sql) throws Exception {
-		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 		Connection conn = null;
 		PreparedStatement pst = null;
 		ResultSet rs = null;
@@ -527,17 +579,11 @@ public class OracleAdapter implements DataAdapter {
 			while (rs.next()) {
 				JSONObject row = new JSONObject();
 				for (int i = 1; i <= meta.getColumnCount(); i++) {
-					Object value = rs.getObject(i);
-					if (value == null) {
-						row.put(meta.getColumnLabel(i), null);
+					String label = meta.getColumnLabel(i);
+					if (isTemporalColumn(meta.getColumnType(i))) {
+						row.put(label, temporalValue(rs, i, meta.getColumnType(i)));
 					} else {
-						if (value instanceof Timestamp) {
-							row.put(meta.getColumnLabel(i), sdf.format((Timestamp) value));
-						} else if (value instanceof Date) {
-							row.put(meta.getColumnLabel(i), sdf.format((Date) value));
-						} else {
-							row.put(meta.getColumnLabel(i), value);
-						}
+						row.put(label, rs.getObject(i));
 					}
 				}
 				rows.add(row);
@@ -570,11 +616,6 @@ public class OracleAdapter implements DataAdapter {
 	@Override
 	public String sandboxObjectId(String sandboxId, String objectId) {
 		return objectId;
-	}
-
-	// No @Override: OntoPlato 5.0 replaces this abstract method with DataAdapter#rejectClassName, whose default
-	// identifier rule applies to this adapter. Delete the method once the released product no longer declares it.
-	public void validateClassNameFormat(String className) throws Exception {
 	}
 
 	private UnsupportedDataAdapterOperationException unsupported(String operation) {

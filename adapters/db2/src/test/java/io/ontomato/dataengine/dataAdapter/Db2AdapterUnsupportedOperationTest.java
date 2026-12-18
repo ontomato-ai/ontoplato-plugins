@@ -58,10 +58,12 @@ class Db2AdapterUnsupportedOperationTest {
 				     "sort":{"fields":[{"variable":"t","field":"item_count","order":"desc"}]}}}
 				]}}
 				""");
-		var toSql = Db2Adapter.class.getDeclaredMethod("toSql", JSONObject.class, Map.class);
+		var rowLimit = new DslRowLimit.Tracker();
+		var toSql = Db2Adapter.class.getDeclaredMethod("toSql", JSONObject.class, Map.class, DslRowLimit.Tracker.class);
 		toSql.setAccessible(true);
-		String sql = (String) toSql.invoke(adapter, dsl, ontology);
+		String sql = (String) toSql.invoke(adapter, dsl, ontology, rowLimit);
 		assertTrue(sql.contains("order by\n    \"item_count\" desc"), sql);
+		assertTrue(sql.contains("fetch next"), sql);
 	}
 
 	private void assertThrowsUnsupported(org.junit.jupiter.api.function.Executable exec, String op) {

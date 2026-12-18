@@ -177,6 +177,29 @@ class OracleAdapterConditionTest {
 	}
 
 	@Test
+	void omittedLimitUsesTheDefaultRowCapAndMarksTruncation() throws Exception {
+		String previous = System.getProperty("ontomato.dsl.defaultRowLimit");
+		System.setProperty("ontomato.dsl.defaultRowLimit", "2");
+		try {
+			List<String> mqls = new ArrayList<>();
+			String result = leads().executeDsl(JSONArray.of(leadQuery(null)).toJSONString(),
+					"h2", null, mqls);
+			JSONObject answer = JSON.parseArray(result).getJSONObject(0);
+			assertEquals(2, answer.getJSONArray("answer").size());
+			assertTrue(answer.getBooleanValue(DslRowLimit.TRUNCATED));
+			assertEquals(2, answer.getIntValue(DslRowLimit.ROW_LIMIT));
+			assertTrue(answer.getString(DslRowLimit.TRUNCATION_HINT).contains("2 rows"));
+			assertTrue(mqls.getFirst().contains("fetch next 3 rows only"), mqls.getFirst());
+		} finally {
+			if (previous == null) {
+				System.clearProperty("ontomato.dsl.defaultRowLimit");
+			} else {
+				System.setProperty("ontomato.dsl.defaultRowLimit", previous);
+			}
+		}
+	}
+
+	@Test
 	void providerMetadataAndSpiRegistrationAreValid() {
 		OracleAdapterProvider provider = new OracleAdapterProvider();
 		assertEquals("oracle", provider.type());
