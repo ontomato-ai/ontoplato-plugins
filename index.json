@@ -35,6 +35,21 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "platformRange": "^5.0.0",
+          "title": "Dameng (DM) Data Adapter",
+          "description": "Official Dameng (DM) external data adapter for OntoPlato with bundled DmJdbcDriver18 runtime driver.",
+          "provides": [
+            "dm"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-34b42bd01a6d82417dd79455af395e6c744c84c13ff355b4b02f0dade68f78ee/package.zip",
+            "sha256": "sha256:c45016cd915bc0cf7cf270a54a0bfc9b4e6c74126ddfa6a48477f75bd82a9580"
+          },
+          "archived": false
+        },
+        {
           "version": "1.0.1",
           "platformRange": "^5.0.0",
           "title": "Dameng (DM) Data Adapter",
@@ -60,6 +75,21 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "platformRange": "^5.0.0",
+          "title": "IBM DB2 Data Adapter",
+          "description": "Official IBM DB2 external data adapter for OntoPlato with bundled IBM JCC runtime driver.",
+          "provides": [
+            "db2"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-c641829e6cbf367360b52357ad38dde7e43ff40d357d209bf62ad22858206523/package.zip",
+            "sha256": "sha256:82ebac75a80e7225bc5d12e88322bf25cdb7ae2bfa5c1ddd01ca2896381caf48"
+          },
+          "archived": false
+        },
+        {
           "version": "1.0.1",
           "platformRange": "^5.0.0",
           "title": "IBM DB2 Data Adapter",
@@ -84,6 +114,21 @@
         "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
       },
       "versions": [
+        {
+          "version": "1.1.0",
+          "platformRange": "^5.0.0",
+          "title": "Oracle Data Adapter",
+          "description": "Official Oracle Database external data adapter for OntoPlato with bundled Oracle JDBC runtime driver.",
+          "provides": [
+            "oracle"
+          ],
+          "inputs": [],
+          "artifact": {
+            "path": "market-5d29608fabd5cb5464b063f063c9765435056fa3982f356405cd719f4ac707ca/package.zip",
+            "sha256": "sha256:b373b69267dd10f7832ae8737ffd587da6e41692af247b07930a449fc63d708b"
+          },
+          "archived": false
+        },
         {
           "version": "1.0.1",
           "platformRange": "^5.0.0",
