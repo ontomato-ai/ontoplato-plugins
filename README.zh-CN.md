@@ -8,8 +8,9 @@
 
 ## 分支与版本对应
 
-- `develop`：对接 OntoPlato `develop`，三款数据适配器按 5.1 开发线契约构建，包含 Interface 读支持。
-- `release/5.0`：对接 OntoPlato `release/5.0`，三款数据适配器按 5.0 发布线契约构建，不声明 Interface 读支持。
+- `develop`：对接 OntoPlato `develop`，三款数据适配器支持 Interface 读。
+- `release/5.0`：对接 OntoPlato `release/5.0`，与 `develop` 保持一致，三款数据适配器同样支持 Interface 读。
+- `release/4.x`：保留无 Interface 声明和实现的旧契约适配器版本。
 - `main`：公开发布与市场主分支；`market-index` 保存公开市场索引。
 
 ## 数据适配器插件（`adapters/`）
@@ -240,7 +241,7 @@ PR 阶段由 CI 对照正式索引校验 `market/changes.json`；合入 `main` �
 
 ## 版本管理与 CI / Release
 
-- **CI**：每次向 `main`、`develop`、`release/5.0` 推送或提交 PR 时构建并运行全部插件测试。`release/5.0` 对接 `ontomato-ai/OntoPlato` 的 `release/5.0`，其余分支与 PR 对接 `develop`，产品接口一有破坏性改动就能发现。CI 同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`）；PR 还运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
+- **CI**：每次向 `main`、`develop`、`release/5.0`、`release/4.x` 推送或提交 PR 时构建并运行全部插件测试。`release/5.0` 对接 `ontomato-ai/OntoPlato` 的 `release/5.0`，其余分支与 PR 对接 `develop`，产品接口一有破坏性改动就能发现。CI 同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`）；PR 还运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
 - **市场发布**：当向 `main` 的推送改动了 `market/**`、`engines/**`、`adapters/**`、`identity/**` 或市场/装配脚本时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），按需装配并发布尚未进入正式索引的市场包，并将 `market/changes.json` 应用到 `market-index`。
 - **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 

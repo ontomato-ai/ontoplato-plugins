@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - release/5.0
+      - release/4.x
   pull_request:
 
 permissions:

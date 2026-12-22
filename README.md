@@ -8,8 +8,9 @@ Plugins are loaded by OntoPlato at startup from isolated subdirectories inside t
 
 ## Branches and Versions
 
-- `develop`: targets OntoPlato `develop`; the three data adapters follow the 5.1 development contract, including Interface reads.
-- `release/5.0`: targets OntoPlato `release/5.0`; the three data adapters follow the 5.0 release contract and do not declare Interface read support.
+- `develop`: targets OntoPlato `develop`; the three data adapters support Interface reads.
+- `release/5.0`: targets OntoPlato `release/5.0` and stays aligned with `develop`; the three data adapters also support Interface reads.
+- `release/4.x`: preserves the previous adapter contract without Interface declarations or implementations.
 - `main`: public release and market mainline; `market-index` stores the public market index.
 
 ## Data Adapters (`adapters/`)
@@ -240,7 +241,7 @@ PR CI validates `market/changes.json` against the current official index; mergin
 
 ## Releases and CI
 
-- **CI**: Every push to `main`, `develop`, or `release/5.0`, and every pull request, builds and tests all plugins. `release/5.0` targets `ontomato-ai/OntoPlato` `release/5.0`; the other branches and pull requests target `develop`, catching SPI changes early. CI also runs execution engine adapter unit tests (`node --test engines/opencode/test/*.test.mjs`). Pull requests additionally run `Validate market packages` (read-only permissions) via `scripts/market.sh validate` using the pinned `market/product-ref`.
+- **CI**: Every push to `main`, `develop`, `release/5.0`, or `release/4.x`, and every pull request, builds and tests all plugins. `release/5.0` targets `ontomato-ai/OntoPlato` `release/5.0`; the other branches and pull requests target `develop`, catching SPI changes early. CI also runs execution engine adapter unit tests (`node --test engines/opencode/test/*.test.mjs`). Pull requests additionally run `Validate market packages` (read-only permissions) via `scripts/market.sh validate` using the pinned `market/product-ref`.
 - **Market publishing**: Pushes to `main` touching `market/**`, `engines/**`, `adapters/**`, `identity/**`, or the market/assembly scripts trigger `Publish Market` (serial via `concurrency`, `contents: write`) to assemble and publish any coordinates in `market/packages/` or `market/assemblies.json` not yet in the official index and apply `market/changes.json` to `market-index`.
 - **Java plugin releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
