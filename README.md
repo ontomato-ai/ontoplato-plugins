@@ -19,9 +19,9 @@ OntoPlato ships with built-in open-source data adapters and loads additional ada
 
 | Adapter | Database | Module Path | Version | Vendor JDBC Driver (Maven Central) |
 | --- | --- | --- | --- | --- |
-| `dm` | Dameng (DM) | `adapters/dm` | `1.0.1` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.0.1` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.0.1` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | Dameng (DM) | `adapters/dm` | `1.1.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.1.0` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.1.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
 
 ## Identity Plugins (`identity/`)
 
@@ -101,7 +101,7 @@ Each plugin must live in its own subdirectory under `<deploy-dir>/backend_data/a
 
 ```bash
 mkdir -p <deploy-dir>/backend_data/adapters
-tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.1-api1.tar.gz -C <deploy-dir>/backend_data/adapters/
+tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.1.0-api1.tar.gz -C <deploy-dir>/backend_data/adapters/
 cd <deploy-dir> && docker compose restart data-engine
 ```
 
@@ -139,7 +139,7 @@ Plugins are matched by integer **plugin API version** (`DataAdapterPluginApi.VER
 
 ```bash
 # Data adapter
-unzip -p ontoplato-adapter-dm-1.0.1-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
+unzip -p ontoplato-adapter-dm-1.1.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
 
 # Identity plugin
 unzip -p ontoplato-identity-ldap-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Identity-Api-Version|Implementation-Version'
@@ -166,9 +166,9 @@ The public market currently publishes ready-to-install packages for all official
 
 | Package ID | Kind | Version | Provides |
 | --- | --- | --- | --- |
-| `ontoplato:data-adapter:dm` | `data-adapter` | `1.0.1` | `dm` |
-| `ontoplato:data-adapter:db2` | `data-adapter` | `1.0.1` | `db2` |
-| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.0.1` | `oracle` |
+| `ontoplato:data-adapter:dm` | `data-adapter` | `1.1.0` | `dm` |
+| `ontoplato:data-adapter:db2` | `data-adapter` | `1.1.0` | `db2` |
+| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.1.0` | `oracle` |
 | `ontoplato:identity-plugin:standard-ldap` | `identity-plugin` | `1.0.0` | `password` |
 | `ontoplato:identity-plugin:wecom` | `identity-plugin` | `1.0.1` | `redirect`, `directory` |
 | `ontoplato:execution-engine-adapter:opencode` | `execution-engine-adapter` | `2.5.1` | `opencode` |
@@ -243,7 +243,7 @@ PR CI validates `market/changes.json` against the current official index; mergin
 
 - **CI**: Every push to `main`, `develop`, `release/5.0`, or `release/4.x`, and every pull request, builds and tests all plugins. `release/5.0` targets `ontomato-ai/OntoPlato` `release/5.0`; the other branches and pull requests target `develop`, catching SPI changes early. CI also runs execution engine adapter unit tests (`node --test engines/opencode/test/*.test.mjs`). Pull requests additionally run `Validate market packages` (read-only permissions) via `scripts/market.sh validate` using the pinned `market/product-ref`.
 - **Market publishing**: Pushes to `main` touching `market/**`, `engines/**`, `adapters/**`, `identity/**`, or the market/assembly scripts trigger `Publish Market` (serial via `concurrency`, `contents: write`) to assemble and publish any coordinates in `market/packages/` or `market/assemblies.json` not yet in the official index and apply `market/changes.json` to `market-index`.
-- **Java plugin releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.0.1` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
+- **Java plugin releases**: Pushing a tag named `<plugin>-v<version>` (for example `dm-v1.1.0` or `ldap-v1.0.0`, matching `<version>` in that module's `pom.xml`) builds and tests that plugin against OntoPlato `main` and publishes a GitHub Release. Adapter releases attach only the adapter JAR; identity plugin releases attach the plugin JAR and offline archive.
 
 ## License
 

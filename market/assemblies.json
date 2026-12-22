@@ -8,8 +8,8 @@
     },
     {
       "id": "ontoplato:data-adapter:dm",
-      "version": "1.0.1",
-      "marketJson": "market/assemblies/data-adapter/ontoplato/dm/1.0.1/market.json",
+      "version": "1.1.0",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/dm/1.1.0/market.json",
       "assembleScript": "scripts/assemble-java-plugin.sh",
       "args": [
         "dm"
@@ -17,8 +17,8 @@
     },
     {
       "id": "ontoplato:data-adapter:db2",
-      "version": "1.0.1",
-      "marketJson": "market/assemblies/data-adapter/ontoplato/db2/1.0.1/market.json",
+      "version": "1.1.0",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/db2/1.1.0/market.json",
       "assembleScript": "scripts/assemble-java-plugin.sh",
       "args": [
         "db2"
@@ -26,8 +26,8 @@
     },
     {
       "id": "ontoplato:data-adapter:oracle",
-      "version": "1.0.1",
-      "marketJson": "market/assemblies/data-adapter/ontoplato/oracle/1.0.1/market.json",
+      "version": "1.1.0",
+      "marketJson": "market/assemblies/data-adapter/ontoplato/oracle/1.1.0/market.json",
       "assembleScript": "scripts/assemble-java-plugin.sh",
       "args": [
         "oracle"
