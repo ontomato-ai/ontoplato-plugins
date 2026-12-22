@@ -34,7 +34,7 @@ class DmAdapterConditionTest {
 
 	private static DataAdapter leads() throws Exception {
 		DataAdapterConnection connection = new DataAdapterConnection();
-		connection.put("url", "jdbc:h2:mem:dm" + System.nanoTime() + ";MODE=Oracle;DB_CLOSE_DELAY=-1");
+		connection.put("url", "jdbc:h2:mem:dm" + System.nanoTime() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
 		try (Connection c = DriverManager.getConnection(connection.get("url"))) {
 			c.createStatement().execute("CREATE TABLE lead (\"id\" VARCHAR(20), \"region\" VARCHAR(40), "
 					+ "\"owner\" VARCHAR(20), \"supporters\" VARCHAR(40), \"notes\" CLOB, \"amount\" INT)");
@@ -177,11 +177,36 @@ class DmAdapterConditionTest {
 	}
 
 	@Test
+	void omittedLimitUsesTheDefaultRowCapAndMarksTruncation() throws Exception {
+		String previous = System.getProperty("ontomato.dsl.defaultRowLimit");
+		System.setProperty("ontomato.dsl.defaultRowLimit", "2");
+		try {
+			List<String> mqls = new ArrayList<>();
+			String result = leads().executeDsl(JSONArray.of(leadQuery(null)).toJSONString(),
+					"h2", null, mqls);
+			JSONObject answer = JSON.parseArray(result).getJSONObject(0);
+			assertEquals(2, answer.getJSONArray("answer").size());
+			assertTrue(answer.getBooleanValue(DslRowLimit.TRUNCATED));
+			assertEquals(2, answer.getIntValue(DslRowLimit.ROW_LIMIT));
+			assertTrue(answer.getString(DslRowLimit.TRUNCATION_HINT).contains("2 rows"));
+			assertTrue(mqls.getFirst().contains("limit 3"), mqls.getFirst());
+		} finally {
+			if (previous == null) {
+				System.clearProperty("ontomato.dsl.defaultRowLimit");
+			} else {
+				System.setProperty("ontomato.dsl.defaultRowLimit", previous);
+			}
+		}
+	}
+
+	@Test
 	void providerMetadataAndSpiRegistrationAreValid() {
 		DmAdapterProvider provider = new DmAdapterProvider();
 		assertEquals("dm", provider.type());
 		assertEquals("达梦", provider.label());
 		assertTrue(provider.requiresJoinFields());
+		assertTrue(provider.supportsInterfaceReads());
 		assertEquals(List.of("url", "user", "password"), provider.connectionFields());
+		assertTrue(new DmAdapter(null, null).supportsInterfaceReads());
 	}
 }

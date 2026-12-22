@@ -23,6 +23,11 @@ public class DmAdapterProvider implements DataAdapterProvider {
 	}
 
 	@Override
+	public boolean supportsInterfaceReads() {
+		return true;
+	}
+
+	@Override
 	public List<String> connectionFields() {
 		return List.of("url", "user", "password");
 	}

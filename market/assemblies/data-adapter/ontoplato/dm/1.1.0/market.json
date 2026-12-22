@@ -1,0 +1,16 @@
+{
+  "id": "ontoplato:data-adapter:dm",
+  "kind": "data-adapter",
+  "version": "1.1.0",
+  "platformRange": "^5.0.0",
+  "title": "Dameng (DM) Data Adapter",
+  "description": "Official Dameng (DM) external data adapter for OntoPlato with bundled DmJdbcDriver18 runtime driver.",
+  "provides": [
+    "dm"
+  ],
+  "inputs": [],
+  "maintainer": {
+    "name": "OntoPlato",
+    "contact": "https://github.com/ontomato-ai/ontoplato-plugins"
+  }
+}

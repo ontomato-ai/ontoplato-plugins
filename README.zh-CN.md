@@ -6,15 +6,22 @@
 
 插件以独立子目录的形式放进部署目录，由 OntoPlato 启动时通过独立类加载器加载，无需修改或重新构建产品镜像。
 
+## 分支与版本对应
+
+- `develop`：对接 OntoPlato `develop`，三款数据适配器支持 Interface 读。
+- `release/5.0`：对接 OntoPlato `release/5.0`，与 `develop` 保持一致，三款数据适配器同样支持 Interface 读。
+- `release/4.x`：保留无 Interface 声明和实现的旧契约适配器版本。
+- `main`：公开发布与市场主分支；`market-index` 保存公开市场索引。
+
 ## 数据适配器插件（`adapters/`）
 
 OntoPlato 内置开放数据源适配器，并通过标准 Java SPI（`io.ontomato.dataengine.dataAdapter.DataAdapterProvider`）加载外部数据适配器插件。本仓库维护以下三款外部数据适配器；厂商 JDBC 驱动不提交进仓库，而是在本地构建时由 Maven 从 Maven Central 自动下载：
 
 | 适配器 | 目标数据库 | 模块路径 | 版本 | 厂商 JDBC 驱动（Maven Central） |
 | --- | --- | --- | --- | --- |
-| `dm` | 达梦（DM） | `adapters/dm` | `1.0.1` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.0.1` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.0.1` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | 达梦（DM） | `adapters/dm` | `1.1.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.1.0` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.1.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
 
 ## 身份认证插件（`identity/`）
 
@@ -94,7 +101,7 @@ bash scripts/build-plugin.sh all --product-ref main --test-only
 
 ```bash
 mkdir -p <部署目录>/backend_data/adapters
-tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.0.1-api1.tar.gz -C <部署目录>/backend_data/adapters/
+tar -xzf ./dist/adapters/ontoplato-adapter-dm-1.1.0-api1.tar.gz -C <部署目录>/backend_data/adapters/
 cd <部署目录> && docker compose restart data-engine
 ```
 
@@ -132,7 +139,7 @@ tar -xzf ./dist/identity/ontoplato-identity-wecom-1.0.1-api1.tar.gz -C <部署�
 
 ```bash
 # 数据适配器
-unzip -p ontoplato-adapter-dm-1.0.1-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
+unzip -p ontoplato-adapter-dm-1.1.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Adapter-Api-Version|Implementation-Version'
 
 # 身份插件
 unzip -p ontoplato-identity-ldap-1.0.0-api1.jar META-INF/MANIFEST.MF | grep -E 'OntoPlato-Identity-Api-Version|Implementation-Version'
@@ -159,9 +166,9 @@ docker inspect --format 'adapter={{ index .Config.Labels "io.ontomato.adapter-ap
 
 | 包标识 | 类型 | 版本 | 提供的能力 / 标识 |
 | --- | --- | --- | --- |
-| `ontoplato:data-adapter:dm` | `data-adapter` | `1.0.1` | `dm` |
-| `ontoplato:data-adapter:db2` | `data-adapter` | `1.0.1` | `db2` |
-| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.0.1` | `oracle` |
+| `ontoplato:data-adapter:dm` | `data-adapter` | `1.1.0` | `dm` |
+| `ontoplato:data-adapter:db2` | `data-adapter` | `1.1.0` | `db2` |
+| `ontoplato:data-adapter:oracle` | `data-adapter` | `1.1.0` | `oracle` |
 | `ontoplato:identity-plugin:standard-ldap` | `identity-plugin` | `1.0.0` | `password` |
 | `ontoplato:identity-plugin:wecom` | `identity-plugin` | `1.0.1` | `redirect`、`directory` |
 | `ontoplato:execution-engine-adapter:opencode` | `execution-engine-adapter` | `2.5.1` | `opencode` |
@@ -234,9 +241,9 @@ PR 阶段由 CI 对照正式索引校验 `market/changes.json`；合入 `main` �
 
 ## 版本管理与 CI / Release
 
-- **CI**：每次向 `main` 推送或提交 PR 时，自动对着 `ontomato-ai/OntoPlato` 的 `develop` 分支构建并运行全部适配器与身份插件的单测，同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`），产品接口一有破坏性改动就能发现。PR 同时运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
+- **CI**：每次向 `main`、`develop`、`release/5.0`、`release/4.x` 推送或提交 PR 时构建并运行全部插件测试。`release/5.0` 对接 `ontomato-ai/OntoPlato` 的 `release/5.0`，其余分支与 PR 对接 `develop`，产品接口一有破坏性改动就能发现。CI 同时运行执行引擎适配器的离线单测（`node --test engines/opencode/test/*.test.mjs`）；PR 还运行 `Validate market packages`（只读权限），按 `market/product-ref` 调用 `scripts/market.sh validate` 校验市场包与目录变更。
 - **市场发布**：当向 `main` 的推送改动了 `market/**`、`engines/**`、`adapters/**`、`identity/**` 或市场/装配脚本时触发 `Publish Market` 工作流（通过 `concurrency` 串行执行，持有 `contents: write`），按需装配并发布尚未进入正式索引的市场包，并将 `market/changes.json` 应用到 `market-index`。
-- **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.0.1` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
+- **Java 插件 Release**：推送 `<插件名>-v<版本>` 标签（例如 `dm-v1.1.0` 或 `ldap-v1.0.0`，须与对应模块 `pom.xml` 中的 `<version>` 一致）时，自动对着 OntoPlato `main` 构建测试并发布 GitHub Release；适配器附件仅放插件 JAR（不附带厂商驱动），身份插件附带插件 JAR 与离线压缩包。
 
 ## 开源协议
 

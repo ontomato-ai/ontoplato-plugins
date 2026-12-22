@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+      - develop
+      - release/5.0
+      - release/4.x
   pull_request:
 
 permissions:
@@ -24,8 +27,22 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and test all adapters and identity plugins against OntoPlato develop
-        run: bash scripts/build-plugin.sh all --product-ref develop --out ./dist
+      - name: Select matching OntoPlato branch
+        id: product
+        shell: bash
+        run: |
+          branch="${{ github.base_ref }}"
+          if [[ -z "$branch" ]]; then
+            branch="${{ github.ref_name }}"
+          fi
+          case "$branch" in
+            release/5.0) ref="release/5.0" ;;
+            *) ref="develop" ;;
+          esac
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test all adapters and identity plugins against the matching OntoPlato branch
+        run: bash scripts/build-plugin.sh all --product-ref "${{ steps.product.outputs.ref }}" --out ./dist
 
   engines:
     name: Test execution engine adapters
