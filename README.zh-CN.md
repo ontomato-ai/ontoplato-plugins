@@ -19,9 +19,11 @@ OntoPlato 内置开放数据源适配器，并通过标准 Java SPI（`io.ontoma
 
 | 适配器 | 目标数据库 | 模块路径 | 版本 | 厂商 JDBC 驱动（Maven Central） |
 | --- | --- | --- | --- | --- |
-| `dm` | 达梦（DM） | `adapters/dm` | `1.1.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.1.0` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.1.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | 达梦（DM） | `adapters/dm` | `1.2.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.2.0` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.2.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+
+三款适配器都继承宿主共享的 `JdbcDataAdapter` 底座，支持显式结构物化、迁移及批量对象/关系接入；运行宿主须包含对应的 Oracle、达梦或 DB2 JDBC 方言支持。真库契约测试读取 `ONTOMATO_TEST_{ORACLE,DM,DB2}_{URL,USER,PASSWORD}`，未设置时跳过。
 
 ## 身份认证插件（`identity/`）
 
