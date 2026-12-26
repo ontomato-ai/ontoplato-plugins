@@ -19,9 +19,11 @@ OntoPlato ships with built-in open-source data adapters and loads additional ada
 
 | Adapter | Database | Module Path | Version | Vendor JDBC Driver (Maven Central) |
 | --- | --- | --- | --- | --- |
-| `dm` | Dameng (DM) | `adapters/dm` | `1.1.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
-| `db2` | IBM DB2 | `adapters/db2` | `1.1.0` | `com.ibm.db2:jcc:11.5.9.0` |
-| `oracle` | Oracle Database | `adapters/oracle` | `1.1.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+| `dm` | Dameng (DM) | `adapters/dm` | `1.2.0` | `com.dameng:DmJdbcDriver18:8.1.3.140` |
+| `db2` | IBM DB2 | `adapters/db2` | `1.2.0` | `com.ibm.db2:jcc:11.5.9.0` |
+| `oracle` | Oracle Database | `adapters/oracle` | `1.2.0` | `com.oracle.database.jdbc:ojdbc8:21.15.0.0` |
+
+All three adapters extend the host's shared `JdbcDataAdapter` base for explicit schema materialization, migrations, and batch object/relationship ingestion. They require an OntoPlato host containing the corresponding Oracle, Dameng, or DB2 JDBC dialect support. Real-database contract tests use `ONTOMATO_TEST_{ORACLE,DM,DB2}_{URL,USER,PASSWORD}` and remain skipped when those variables are unset.
 
 ## Identity Plugins (`identity/`)
 
