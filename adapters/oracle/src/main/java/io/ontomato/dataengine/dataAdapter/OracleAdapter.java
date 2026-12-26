@@ -25,12 +25,13 @@ import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONWriter.Feature;
 import io.ontomato.dataengine.config.DataRagConfig;
 import io.ontomato.dataengine.dao.VectorResourceDao;
+import io.ontomato.dataengine.service.sys.bean.permission.UserDataPermission;
 import io.ontomato.dataengine.util.DslUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class OracleAdapter implements DataAdapter {
+public class OracleAdapter extends JdbcDataAdapter {
 
 	private DataAdapterConnection connection;
 	private Map<String, Object> jsonRule;
@@ -790,7 +791,8 @@ public class OracleAdapter implements DataAdapter {
 	}
 
 	@Override
-	public Map<String, Object> query(JSONObject dsl, String sandboxId, String domainId, VectorResourceDao vectorResourceDao, DataRagConfig dataRagConfig) throws Exception {
+	public Map<String, Object> query(JSONObject dsl, String sandboxId, String domainId,
+			VectorResourceDao vectorResourceDao, DataRagConfig dataRagConfig, UserDataPermission permission) throws Exception {
 		throw unsupported("query");
 	}
 }
